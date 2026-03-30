@@ -1,30 +1,3 @@
-<?php
-// --- B2B LEAD GENERATION & DATABASE LOGIC ---
-$status_msg = "";
-
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $agency_name = htmlspecialchars($_POST['agency_name'] ?? '');
-    $contact_person = htmlspecialchars($_POST['contact_person'] ?? '');
-    $email = htmlspecialchars($_POST['email'] ?? '');
-    $fleet_size = htmlspecialchars($_POST['fleet_size'] ?? '');
-
-    if(!empty($agency_name) && !empty($email) && !empty($contact_person)) {
-        $mysqli = new mysqli("localhost", "root", "", "aenamts");
-        if (!$mysqli->connect_error) {
-            $stmt = $mysqli->prepare("INSERT INTO PartnerInquiries (agency_name, contact_person, email, fleet_size) VALUES (?, ?, ?, ?)");
-            if ($stmt) {
-                $stmt->bind_param("ssss", $agency_name, $contact_person, $email, $fleet_size);
-                if ($stmt->execute()) {
-                    $status_msg = "<div style='background: rgba(16, 185, 129, 0.1); border: 1px solid #10b981; color: #10b981; padding: 16px; border-radius: 8px; margin-bottom: 25px;'><i class='fas fa-check-circle'></i> <strong>Inquiry Received.</strong> An AETMS integration specialist will contact $contact_person shortly to discuss onboarding your fleet.</div>";
-                }
-                $stmt->close();
-            }
-            $mysqli->close();
-        }
-    }
-}
-?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -32,9 +5,15 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Advance Emergency Traffic Management System | AETMS</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="index.css">
 </head>
 <body>
+
+    <div class="ambient-bg">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+    </div>
 
     <nav class="navbar">
         <div class="logo">
@@ -46,7 +25,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             <li><a href="#technology">Architecture</a></li>
             <li><a href="#team">Architects</a></li>
         </ul>
-        <a href="#get-started" class="btn btn-danger">Get Started</a>
+        <a href="gateway.php" class="btn btn-danger">Get Started</a>
     </nav>
 
     <section class="hero bg-dark-1">
@@ -57,7 +36,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             <h1>Securing the Right of Way.<br>Saving Critical Seconds.</h1>
             <p style="color: #cbd5e1;">AETMS dynamically overrides urban traffic signals, ensuring emergency vehicles never encounter a red light during a life-saving response.</p>
             <div style="display: flex; gap: 20px; justify-content: center; margin-top: 40px;">
-                <a href="#get-started" class="btn btn-danger">Get Started <i class="fas fa-arrow-right"></i></a>
+                <a href="gateway.php" class="btn btn-danger">Get Started <i class="fas fa-arrow-right"></i></a>
                 <a href="#scenarios" class="btn btn-outline">View Scenarios</a>
             </div>
         </div>
@@ -208,27 +187,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             <div class="team-grid">
                 <div class="glass-card team-card reveal"><div class="team-img-wrapper"><img src="images/team2.jpg" alt="Rajat Mitra"></div><h3>Rajat Mitra</h3><p class="text-red">System Architect</p></div>
                 <div class="glass-card team-card reveal reveal-delay-1"><div class="team-img-wrapper"><img src="images/team1.png" alt="Roshan Kumar"></div><h3>Roshan Kumar</h3><p class="text-red">Hardware Lead</p></div>
-                <div class="glass-card team-card reveal reveal-delay-2"><div class="team-img-wrapper"><img src="images/team3.jpg" alt="Sahin Molla"></div><h3>Sahin Molla</h3><p class="text-red">Routing Algorithms</p></div>
-                <div class="glass-card team-card reveal"><div class="team-img-wrapper"><img src="images/team4.jpg" alt="Sahitya Raj"></div><h3>Sahitya Raj</h3><p class="text-red">Backend Dev</p></div>
-                <div class="glass-card team-card reveal reveal-delay-1"><div class="team-img-wrapper"><img src="images/team5.jpg" alt="Surojit Pal"></div><h3>Surojit Pal</h3><p class="text-red">Infrastructure</p></div>
-        </div>
-    </section>
-
-    <section id="get-started" class="bg-dark-1">
-        <div class="container-inner">
-            <div class="cta-box reveal">
-                <h2 style="font-size: 42px; margin-bottom: 20px; font-weight: 700;">Ready to Integrate Your Fleet?</h2>
-                <p style="color: var(--text-muted); font-size: 20px; margin-bottom: 40px; max-width: 600px; margin-inline: auto;">
-                    Access the Advance Emergency Traffic Management System command portal to register new onboard modules or monitor active fleet deployments.
-                </p>
-                <div style="display: flex; gap: 20px; justify-content: center; flex-wrap: wrap;">
-                    <a href="signup.php" class="btn btn-danger" style="font-size: 18px; padding: 18px 40px;">
-                        <i class="fas fa-user-plus"></i> Register New Node
-                    </a>
-                    <a href="signin.php" class="btn btn-outline" style="font-size: 18px; padding: 18px 40px; background: var(--bg-shade-1);">
-                        <i class="fas fa-sign-in-alt"></i> System Login
-                    </a>
-                </div>
+                <div class="glass-card team-card reveal reveal-delay-2"><div class="team-img-wrapper"><img src="images/team3.jpg" alt="Sagar Shaw"></div><h3>Sagar Shaw</h3><p class="text-red">Routing Algorithms</p></div>
+                <div class="glass-card team-card reveal"><div class="team-img-wrapper"><img src="images/team4.jpg" alt="Bittu Roy"></div><h3>Bittu Roy</h3><p class="text-red">Backend Dev</p></div>
+                <div class="glass-card team-card reveal reveal-delay-1"><div class="team-img-wrapper"><img src="images/team5.jpg" alt="Ayan Sarkar"></div><h3>Ayan Sarkar</h3><p class="text-red">Infrastructure</p></div>
             </div>
         </div>
     </section>
@@ -263,10 +224,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         
         let currentIndex = 0;
         const totalSlides = 3;
-        let slideInterval; // Variable to store our timer
+        let slideInterval; 
 
         function updateSliderPosition() {
-            // Moves the track left by increments of 33.333% (since track is 300% wide)
             track.style.transform = `translateX(-${currentIndex * 33.333}%)`;
         }
 
@@ -280,30 +240,25 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             updateSliderPosition();
         }
 
-        // --- Manual Controls ---
         nextBtn.addEventListener('click', () => {
             goToNextSlide();
-            resetAutoSlide(); // Restart timer if user clicks
+            resetAutoSlide(); 
         });
 
         prevBtn.addEventListener('click', () => {
             goToPrevSlide();
-            resetAutoSlide(); // Restart timer if user clicks
+            resetAutoSlide(); 
         });
 
-        // --- Automatic Sliding Controls ---
         function startAutoSlide() {
-            // Change slide every 5000 milliseconds (5 seconds)
             slideInterval = setInterval(goToNextSlide, 5000); 
         }
 
         function resetAutoSlide() {
-            // Clears the current timer and starts a fresh one
             clearInterval(slideInterval);
             startAutoSlide();
         }
 
-        // Start the automatic sliding when the page loads
         startAutoSlide();
     </script>
 </body>
