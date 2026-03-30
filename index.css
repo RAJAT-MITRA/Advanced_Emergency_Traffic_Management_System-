@@ -1,0 +1,325 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+
+:root {
+    /* Command Center Dark Theme */
+    --bg-main: #0f172a;      /* Deep Slate Background */
+    --bg-card: #1e293b;      /* Slightly lighter card background */
+    --accent-blue: #38bdf8;  /* Neon Medical/Tech Blue */
+    --accent-red: #ef4444;   /* Emergency Alert Red */
+    --text-light: #f8fafc;   /* Crisp White Text */
+    --text-muted: #94a3b8;   /* Muted Grey Text */
+    --glass-bg: rgba(15, 23, 42, 0.8);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Poppins', sans-serif;
+    text-decoration: none;
+    list-style: none;
+    scroll-behavior: smooth;
+}
+
+body {
+    background-color: var(--bg-main);
+    color: var(--text-light);
+    overflow-x: hidden;
+}
+
+/* --- NAVIGATION (Glassmorphism) --- */
+.nav {
+    position: fixed;
+    top: 0;
+    width: 100%;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    padding: 20px 0;
+    background: var(--glass-bg);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    z-index: 1000;
+    transition: all 0.3s ease;
+}
+
+.nav-logo p {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text-light);
+    letter-spacing: 2px;
+    text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+}
+
+.nav-menu ul {
+    display: flex;
+    gap: 30px;
+}
+
+.nav-menu .link {
+    color: var(--text-light);
+    font-weight: 500;
+    font-size: 16px;
+    transition: 0.3s;
+    position: relative;
+}
+
+.nav-menu .link::after {
+    content: '';
+    position: absolute;
+    width: 0;
+    height: 2px;
+    bottom: -5px;
+    left: 0;
+    background-color: var(--accent-blue);
+    transition: width 0.3s ease;
+}
+
+.nav-menu .link:hover::after, .nav-menu .active::after {
+    width: 100%;
+}
+
+.nav-button {
+    display: flex;
+    gap: 15px;
+}
+
+.btn {
+    padding: 10px 25px;
+    border-radius: 30px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    border: 2px solid transparent;
+}
+
+.btn.white-btn {
+    background: transparent;
+    color: var(--text-light);
+    border: 2px solid var(--accent-blue);
+}
+
+.btn.white-btn:hover {
+    background: var(--accent-blue);
+    color: var(--bg-main);
+    box-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
+}
+
+.btn:not(.white-btn) {
+    background: var(--accent-red);
+    color: var(--text-light);
+}
+
+.btn:not(.white-btn):hover {
+    background: #dc2626;
+    box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
+}
+
+/* --- HERO SECTION --- */
+.main-home {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    padding: 0 10%;
+    margin-top: 60px;
+    background: radial-gradient(circle at top right, rgba(56, 189, 248, 0.1), transparent 40%),
+                radial-gradient(circle at bottom left, rgba(239, 68, 68, 0.05), transparent 40%);
+}
+
+.home {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 40px;
+    width: 100%;
+}
+
+.home-left-content {
+    flex: 1 1 500px;
+}
+
+.home-left-content span {
+    color: var(--accent-red);
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-size: 14px;
+}
+
+.home-left-content h2 {
+    font-size: 55px;
+    line-height: 1.2;
+    margin: 20px 0;
+    background: linear-gradient(to right, #fff, var(--text-muted));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.home-left-content p {
+    color: var(--text-muted);
+    font-size: 18px;
+    line-height: 1.6;
+    margin-bottom: 30px;
+}
+
+/* --- SECTION HEADINGS --- */
+.section-heading {
+    text-align: center;
+    margin-bottom: 50px;
+}
+
+.section-heading h2 {
+    font-size: 36px;
+    display: inline-block;
+    position: relative;
+}
+
+.section-heading h2::after {
+    content: '';
+    position: absolute;
+    width: 50%;
+    height: 3px;
+    background: var(--accent-blue);
+    bottom: -10px;
+    left: 25%;
+    border-radius: 5px;
+}
+
+/* --- TEAM SECTION (FIXED SIZES) --- */
+.main-doctors {
+    padding: 80px 10%;
+}
+
+.main-inner-doctor {
+    display: grid;
+    /* This grid makes all cards uniform and responsive */
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 30px;
+}
+
+.doc-poster {
+    background: var(--bg-card);
+    border-radius: 20px;
+    padding: 20px;
+    text-align: center;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.4s ease;
+    position: relative;
+    overflow: hidden;
+}
+
+.doc-poster:hover {
+    transform: translateY(-10px);
+    box-shadow: 0 15px 30px rgba(0, 0, 0, 0.5);
+    border-color: rgba(56, 189, 248, 0.3);
+}
+
+.img-container {
+    width: 100%;
+    /* This aspect ratio guarantees square images regardless of original size */
+    aspect-ratio: 1 / 1; 
+    border-radius: 15px;
+    overflow: hidden;
+    margin-bottom: 20px;
+    border: 2px solid transparent;
+    transition: border 0.3s ease;
+}
+
+.doc-poster:hover .img-container {
+    border-color: var(--accent-blue);
+}
+
+.doc-poster img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover; /* Crops the image to fill the square perfectly */
+    transition: transform 0.5s ease;
+}
+
+.doc-poster:hover img {
+    transform: scale(1.1);
+}
+
+.doc-details h2 {
+    font-size: 20px;
+    margin-bottom: 10px;
+}
+
+.social-icons i {
+    color: var(--text-muted);
+    font-size: 20px;
+    margin: 0 10px;
+    cursor: pointer;
+    transition: color 0.3s ease, transform 0.3s ease;
+}
+
+.social-icons i:hover {
+    color: var(--accent-blue);
+    transform: scale(1.2);
+}
+
+/* --- SERVICES SECTION --- */
+.our-service {
+    padding: 80px 10%;
+    background: #0b1120;
+}
+
+.main-services {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 30px;
+}
+
+.inner-services {
+    background: var(--bg-card);
+    padding: 40px 30px;
+    border-radius: 20px;
+    text-align: center;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    transition: all 0.3s ease;
+}
+
+.inner-services:hover {
+    background: var(--bg-main);
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.1);
+    transform: translateY(-5px);
+}
+
+.service-icon {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto 20px;
+    background: rgba(56, 189, 248, 0.1);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+}
+
+.inner-services:hover .service-icon {
+    background: var(--accent-blue);
+}
+
+.service-icon i {
+    font-size: 35px;
+    color: var(--accent-blue);
+    transition: color 0.3s ease;
+}
+
+.inner-services:hover .service-icon i {
+    color: var(--bg-main);
+}
+
+.inner-services h3 {
+    margin-bottom: 15px;
+    font-size: 22px;
+}
+
+.inner-services p {
+    color: var(--text-muted);
+    font-size: 15px;
+    line-height: 1.6;
+}
