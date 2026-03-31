@@ -1,154 +1,100 @@
 <?php
-// Enable error reporting
-error_reporting(E_ALL);
 ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
 
-// Database connection
-$mysqli = new mysqli("localhost", "root", "", "aenamts");
+session_start();
 
-// Check connection
-if ($mysqli->connect_error) {
-    die("Connection failed: " . $mysqli->connect_error);
-}
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    
+    // Grab all form data
+    $agency_name = htmlspecialchars($_POST['agency_name'] ?? '');
+    $admin_name = htmlspecialchars($_POST['admin_name'] ?? '');
+    $service_type = htmlspecialchars($_POST['service_type'] ?? '');
+    $official_id = htmlspecialchars($_POST['official_id'] ?? '');
+    $email = htmlspecialchars($_POST['email'] ?? '');
+    $password = $_POST['password'] ?? '';
+    $confirm_password = $_POST['confirm_password'] ?? '';
+    $fleet_size = htmlspecialchars($_POST['fleet_size'] ?? '');
 
-// Function to handle file uploads
-function getFileContents($fileKey) {
-    if (isset($_FILES[$fileKey]) && $_FILES[$fileKey]['error'] === UPLOAD_ERR_OK) {
-        return file_get_contents($_FILES[$fileKey]['tmp_name']);
+    // 1. Check Passwords
+    if ($password !== $confirm_password) {
+        $_SESSION['status_msg'] = "<div class='alert error'><i class='fas fa-exclamation-triangle'></i> Passwords do not match.</div>";
+        header("Location: signup.php");
+        exit();
+    } 
+    
+    // 2. Handle File Upload (Official ID Picture)
+    $upload_dir = 'uploads/';
+    // Create the uploads directory if it doesn't exist
+    if (!is_dir($upload_dir)) {
+        mkdir($upload_dir, 0777, true);
     }
-    return null;
-}
 
-// Function to check file upload errors
-function checkFileUploadError($fileKey) {
-    if (isset($_FILES[$fileKey]['error']) && $_FILES[$fileKey]['error'] !== UPLOAD_ERR_OK) {
-        echo "File upload error for $fileKey: " . $_FILES[$fileKey]['error'] . "<br>";
+    $file_name = $_FILES['id_document']['name'];
+    $file_tmp = $_FILES['id_document']['tmp_name'];
+    
+    // Generate a unique name for the file to prevent overwriting
+    $unique_file_name = time() . "_" . basename($file_name);
+    $target_file = $upload_dir . $unique_file_name;
+
+    if (!move_uploaded_file($file_tmp, $target_file)) {
+        $_SESSION['status_msg'] = "<div class='alert error'><i class='fas fa-file-excel'></i> Failed to upload Official ID document.</div>";
+        header("Location: signup.php");
+        exit();
     }
-}
 
-// Check if files are uploaded
-$files = ['adminImage', 'aadhaarImage', 'officeBillImage', 'driverImage', 'addressProofImage', 'vehiclePicture'];
-foreach ($files as $file) {
-    checkFileUploadError($file);
-}
-
-// Check if POST data is set
-$adminName = $_POST['adminName'] ?? '';
-$serviceRequired = $_POST['serviceRequired'] ?? '';
-$position = $_POST['position'] ?? '';
-$aadhaarNumber = $_POST['aadhaarNumber'] ?? '';
-$officeName = $_POST['officeName'] ?? '';
-$address = $_POST['address'] ?? '';
-$officeNumber = $_POST['officeNumber'] ?? '';
-$officeEmail = $_POST['officeEmail'] ?? '';
-
-$adminImage = base64_encode(getFileContents('adminImage'));
-$aadhaarImage = base64_encode(getFileContents('aadhaarImage'));
-$officeBillImage = base64_encode(getFileContents('officeBillImage'));
-
-// Generate a unique ID
-$uniqueId = 'UID' . strtoupper(bin2hex(random_bytes(4))); // e.g., UID1A2B3C4D
-
-// Begin transaction
-$transaction_active = false;
-try {
-    $mysqli->begin_transaction();
-    $transaction_active = true;
-
-    // Admin details insertion
-    $stmt = $mysqli->prepare("INSERT INTO AdminDetails (vuid, admin_name, service_required, position, aadhaar_number, office_company_ngo_name, address, office_number, office_email, admin_image, aadhaar_image, office_bill_image) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    if (!$stmt) {
-        throw new Exception("Prepare failed: " . $mysqli->error);
+    // 3. Connect to Database
+    $mysqli = new mysqli("localhost", "root", "", "aenamts");
+    
+    if ($mysqli->connect_error) {
+        $_SESSION['status_msg'] = "<div class='alert error'><i class='fas fa-times-circle'></i> Database Connection Failed: " . $mysqli->connect_error . "</div>";
+        header("Location: signup.php");
+        exit();
     }
-    $stmt->bind_param("ssssssssssss", $uniqueId, $adminName, $serviceRequired, $position, $aadhaarNumber, $officeName, $address, $officeNumber, $officeEmail, $adminImage, $aadhaarImage, $officeBillImage);
-    if (!$stmt->execute()) {
-        throw new Exception("AdminDetails insertion failed: " . $stmt->error);
+
+    // 4. Check if email exists
+    $check_stmt = $mysqli->prepare("SELECT id FROM Users WHERE email = ?");
+    if ($check_stmt === false) {
+        $_SESSION['status_msg'] = "<div class='alert error'><i class='fas fa-database'></i> Database Error: Did you run the updated SQL code?</div>";
+        header("Location: signup.php");
+        exit();
     }
-    $stmt->close();
 
-    // Driver details insertion
-    $driverName = $_POST['driverName'] ?? '';
-    $driverAadhaarNumber = $_POST['driverAadhaarNumber'] ?? '';
-    $driverAddress = $_POST['driverAddress'] ?? '';
-    $addressProof = $_POST['addressProof'] ?? '';
-    $addressProofId = $_POST['addressProofNumber'] ?? '';
-    $drivingLicenseNumber = $_POST['drivingLicenseNumber'] ?? '';
-    $driverImage = base64_encode(getFileContents('driverImage'));
-    $addressProofImage = base64_encode(getFileContents('addressProofImage'));
-
-    $stmt = $mysqli->prepare("INSERT INTO DriverDetails (vuid, driver_name, driver_aadhaar_number, address, address_proof, address_proof_id, driving_license_number, driver_image, address_proof_image) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    if (!$stmt) {
-        throw new Exception("Prepare failed: " . $mysqli->error);
-    }
-    $stmt->bind_param("sssssssss", $uniqueId, $driverName, $driverAadhaarNumber, $driverAddress, $addressProof, $addressProofId, $drivingLicenseNumber, $driverImage, $addressProofImage);
-    if (!$stmt->execute()) {
-        throw new Exception("DriverDetails insertion failed: " . $stmt->error);
-    }
-    $stmt->close();
-
-    // Vehicle details insertion
-    $brandName = $_POST['brandName'] ?? '';
-    $modelNameNumber = $_POST['modelNameNumber'] ?? '';
-    $vehicleRegisteredNo = $_POST['vehicleRegisteredNo'] ?? '';
-    $vehiclePicture = base64_encode(getFileContents('vehiclePicture'));
-
-    $stmt = $mysqli->prepare("INSERT INTO VehicleDetails (vuid, brand_name, model_name_number, vehicle_registered_no, vehicle_picture) VALUES (?, ?, ?, ?, ?)");
-    if (!$stmt) {
-        throw new Exception("Prepare failed: " . $mysqli->error);
-    }
-    $stmt->bind_param("sssss", $uniqueId, $brandName, $modelNameNumber, $vehicleRegisteredNo, $vehiclePicture);
-    if (!$stmt->execute()) {
-        throw new Exception("VehicleDetails insertion failed: " . $stmt->error);
-    }
-    $stmt->close();
-
-    // Form submission insertion
-    $stmt = $mysqli->prepare("INSERT INTO FormSubmission (vuid) VALUES (?)");
-    if (!$stmt) {
-        throw new Exception("Prepare failed: " . $mysqli->error);
-    }
-    $stmt->bind_param("s", $uniqueId);
-    if (!$stmt->execute()) {
-        throw new Exception("FormSubmission insertion failed: " . $stmt->error);
-    }
-    $stmt->close();
-
-    // Store unique ID and password in Login table
-    $password = bin2hex(random_bytes(4)); // Generate a random 8-character password
-
-    $stmt = $mysqli->prepare("INSERT INTO Login (vuid, password) VALUES (?, ?)");
-    if (!$stmt) {
-        throw new Exception("Prepare failed for Login table: " . $mysqli->error);
-    }
-    $stmt->bind_param("ss", $uniqueId, $password);
-    if (!$stmt->execute()) {
-        throw new Exception("Login insertion failed: " . $stmt->error);
-    }
-    $stmt->close();
-
-    // Commit transaction
-    $mysqli->commit();
-    $transaction_active = false;
-
-    echo "<h2>Registration Successful!</h2>";
-    echo "<p>Your unique ID: <strong>$uniqueId</strong></p>";
-    echo "<p>Your password: <strong>$password</strong></p>";
-    echo "<p>Please take a screenshot of this information. You will need it to log in.</p>";
-    echo "<a href='account.php?vuid=$uniqueId'>View Admin Details</a>";
-
-} catch (Exception $e) {
-    // Handle rollback
-    if ($transaction_active) {
-        try {
-            $mysqli->rollback();
-        } catch (Exception $rollbackException) {
-            // Log the rollback error or handle it as needed
-            error_log("Failed to rollback transaction: " . $rollbackException->getMessage());
+    $check_stmt->bind_param("s", $email);
+    $check_stmt->execute();
+    $check_stmt->store_result();
+    
+    if ($check_stmt->num_rows > 0) {
+        $_SESSION['status_msg'] = "<div class='alert error'><i class='fas fa-exclamation-triangle'></i> Email is already registered. Please login.</div>";
+    } else {
+        // Securely hash the password
+        $hashed_password = password_hash($password, PASSWORD_DEFAULT);
+        
+        // 5. Insert new user WITH the new fields
+        $stmt = $mysqli->prepare("INSERT INTO Users (agency_name, admin_name, service_type, email, password_hash, fleet_size, official_id, id_document_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+        
+        if ($stmt) {
+            $stmt->bind_param("ssssssss", $agency_name, $admin_name, $service_type, $email, $hashed_password, $fleet_size, $official_id, $target_file);
+            if ($stmt->execute()) {
+                $_SESSION['status_msg'] = "<div class='alert success'><i class='fas fa-check-circle'></i> <strong>Node Registered Successfully.</strong> You can now proceed to login.</div>";
+            } else {
+                $_SESSION['status_msg'] = "<div class='alert error'><i class='fas fa-times-circle'></i> Registration failed: " . $stmt->error . "</div>";
+            }
+            $stmt->close();
+        } else {
+            $_SESSION['status_msg'] = "<div class='alert error'><i class='fas fa-database'></i> Insert Error: " . $mysqli->error . "</div>";
         }
     }
-    echo "Failed: " . $e->getMessage();
-}
+    
+    $check_stmt->close();
+    $mysqli->close();
+    
+    header("Location: signup.php");
+    exit();
 
-// Close connection
-$mysqli->close();
+} else {
+    echo "This file only accepts POST requests.";
+    exit();
+}
 ?>

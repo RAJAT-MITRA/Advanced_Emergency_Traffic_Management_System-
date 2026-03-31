@@ -1,334 +1,131 @@
+<?php
+session_start();
+$status_msg = "";
+if (isset($_SESSION['status_msg'])) {
+    $status_msg = $_SESSION['status_msg'];
+    unset($_SESSION['status_msg']); 
+}
+?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
-    <link rel="stylesheet" href="signup.css">
-    <title>AENATMS | Sign Up</title>
+    <title>AETMS | Register Node</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="index.css">
     <style>
-        /* Hide the Register button by default */
-        .submit {
-            display: none;
+        .auth-wrapper { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 100px 5%; }
+        .auth-card { max-width: 700px; width: 100%; padding: 50px 40px; }
+        .form-group { margin-bottom: 20px; text-align: left; }
+        .form-label { display: block; font-size: 13px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.5px; }
+        .form-input { width: 100%; padding: 14px 16px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--glass-border); border-radius: 8px; color: var(--text-light); font-size: 15px; outline: none; transition: all 0.3s; }
+        .form-input:focus { border-color: var(--neon-red); box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15); }
+        .alert { padding: 16px; border-radius: 8px; margin-bottom: 25px; font-size: 14px; text-align: left; }
+        .alert.success { background: rgba(16, 185, 129, 0.1); border: 1px solid #10b981; color: #10b981; }
+        .alert.error { background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; color: #ef4444; }
+        
+        /* Custom File Upload Styling */
+        input[type="file"]::file-selector-button {
+            background: rgba(255, 255, 255, 0.1); border: 1px solid var(--glass-border); color: white;
+            padding: 8px 16px; border-radius: 4px; cursor: pointer; margin-right: 15px; transition: 0.3s;
         }
-        /* Style for the visible Register button */
-        .submit.visible {
-            display: block;
-        }
-       
-        .register-container {
-            max-width: 600px;
-            width: 100%;
-        }
-        .slide {
-            display: none;
-        }
-        .slide.active {
-            display: block;
-        }
-        .input-box {
-            margin-bottom: 20px;
-            position: relative;
-        }
-        .input-box label {
-            text-align: center;
-            font-size: 15px;
-            color: #fff;
-            display: block;
-            margin-top: 5px;
-            position: absolute;
-            left: 0;
-            right: 0;
-            bottom: -45px; /* Adjust this value to place the label below the input field */
-            text-align: center;
-            padding-bottom: 10px;
-        }
-        .input-box input[type="file"] {
-            width: 100%;
-        }
-        .two-columns {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 20px;
-        }
-        .two-columns .input-box {
-            flex: 1;
-            min-width: calc(50% - 20px);
-        }
-        .form-navigation {
-            display: flex;
-            justify-content: space-between;
-            margin-top: 20px;
-        }
-        .nav-button-container {
-            display: flex;
-            align-items: center;
-        }
-        .nav-button-container i {
-            margin: 0 10px;
-            cursor: pointer;
-        }
+        input[type="file"]::file-selector-button:hover { background: var(--neon-red); border-color: var(--neon-red); }
     </style>
 </head>
 <body>
-    <div class="wrapper">
-        <nav class="nav">
-            <div class="nav-logo">
-                <p>AENATMS</p>
-            </div>
-            <div class="nav-menu">
-                <ul>
-                    <li><a href="index.php" class="link">Home</a></li>
-                    <li><a href="#" class="link">Blog</a></li>
-                    <li><a href="#" class="link">Services</a></li>
-                    <li><a href="#" class="link">About</a></li>
-                </ul>
-            </div>
-            <div class="nav-button">
-                <a href="signin.php"><button class="btn white-btn">Sign In</button></a>
-                <a href="signup.php"><button class="btn">Sign Up</button></a>
-            </div>
-        </nav>
-       
-        <div class="form-box">
-            <div class="register-container">
-                <div class="top">
-                    <span>Have an account? <a href="signin.php">Login</a></span>
-                    <!-- Removed Sign Up header -->
+
+    <div class="ambient-bg">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+    </div>
+
+    <nav class="navbar" style="position: absolute; width: 100%; background: transparent; border: none; box-shadow: none; backdrop-filter: none;">
+        <div class="logo"><i class="fas fa-truck-medical logo-icon"></i> AETMS</div>
+        <a href="gateway.php" class="btn btn-outline" style="border-radius: 50px;"><i class="fas fa-arrow-left"></i> Back to Gateway</a>
+    </nav>
+
+    <div class="auth-wrapper">
+        <div class="glass-card auth-card reveal active" style="text-align: center;">
+            <i class="fas fa-shield-alt" style="font-size: 40px; color: var(--neon-red); margin-bottom: 15px;"></i>
+            <h2 style="font-size: 32px; margin-bottom: 10px;">Initialize Node Setup</h2>
+            <p style="color: var(--text-muted); margin-bottom: 30px;">Register your agency to access the command grid.</p>
+            
+            <?php echo $status_msg; ?>
+
+            <form action="signup_db.php" method="POST" enctype="multipart/form-data">
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div class="form-group">
+                        <label class="form-label">Agency Name</label>
+                        <input type="text" name="agency_name" class="form-input" required placeholder="e.g., NYPD 12th Precinct">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Service Category</label>
+                        <select name="service_type" class="form-input" required style="appearance: none; cursor: pointer; background-color: rgba(0,0,0,0.5);">
+                            <option value="" disabled selected style="color: #94a3b8;">Select Service Type...</option>
+                            <option value="Emergency Medical Services (EMS)" style="color: black;">🚑 Emergency Medical (EMS)</option>
+                            <option value="Law Enforcement" style="color: black;">🚓 Law Enforcement (Police)</option>
+                            <option value="Fire Department" style="color: black;">🚒 Fire Department</option>
+                        </select>
+                    </div>
                 </div>
 
-                <form id="signupForm" method="POST" action="signup_db.php" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label class="form-label">Primary Administrator Name</label>
+                    <input type="text" name="admin_name" class="form-input" required placeholder="e.g., Captain John Doe">
+                </div>
 
-                    <!-- Slide 1: Admin Details -->
-                    <div class="slide active">
-                        <div class="two-columns">
-                            <div class="input-box">
-                                <input type="text" name="adminName" class="input-field" placeholder="Admin Name" pattern="[A-Za-z\s]+" title="Only letters and spaces are allowed" required>
-                                <i class="bx bx-user"></i>
-                            </div>
-                            <div class="input-box dropdown">
-                                <button type="button" name="serviceRequired" class="dropdown-button">Service Required</button>
-                                <div class="dropdown-content">
-                                    <a href="#" data-value="Ambulance">Ambulance</a>
-                                    <a href="#" data-value="Fire Brigade">Fire Brigade</a>
-                                    <a href="#" data-value="Police Cars">Police Cars</a>
-                                    <a href="#" data-value="Others">Others</a>
-                                </div>
-                            </div>
-                            <div class="input-box">
-                                <input type="text" name="position" class="input-field" placeholder="Position" pattern="[A-Za-z\s]+" title="Only letters and spaces are allowed" required>
-                                <i class="bx bx-user"></i>
-                            </div>
-                            <div class="input-box">
-                                <input type="text" name="aadhaarNumber" id="aadhaarNumber" class="input-field" placeholder="Aadhaar Number" pattern="\d{12}" maxlength="12" required>
-                                <i class="bx bx-id-card"></i>
-                            </div>
-                            <div class="input-box">
-                                <input type="text" name="officeName" class="input-field" placeholder="Office/Company/NGO Name" required>
-                                <i class="bx bx-building"></i>
-                            </div>
-                            <div class="input-box">
-                                <input type="text" name="address" class="input-field" placeholder="Address" required>
-                                <i class="bx bx-map"></i>
-                            </div>
-                            <div class="input-box">
-                                <input type="text" name="officeNumber" id="officeNumber" class="input-field" placeholder="Office Number" pattern="\d{1,10}" maxlength="14" title="Only numbers are allowed and up to 14 digits" required>
-                                <i class="bx bx-phone"></i>
-                            </div>
-                            <div class="input-box">
-                                <input type="email" name="officeEmail" id="officeEmail" class="input-field" placeholder="Office Email" pattern="[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}" title="Enter a valid email address" required>
-                                <i class="bx bx-envelope"></i>
-                            </div>
+                <div class="form-group">
+                    <label class="form-label">Official Command Email</label>
+                    <input type="email" name="email" class="form-input" required placeholder="admin@agency.gov">
+                </div>
+
+                <div style="background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="form-label">Official Govt. ID Number</label>
+                            <input type="text" name="official_id" class="form-input" required placeholder="Badge / ID Number">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="form-label">Upload ID Picture (Verification)</label>
+                            <input type="file" name="id_document" class="form-input" accept="image/*,.pdf" required style="padding: 10px;">
                         </div>
                     </div>
+                </div>
 
-                    <!-- Slide 2: Driver Details -->
-                    <div class="slide">
-                        <header>Driver Details</header>
-                        <div class="two-columns">
-                            <div class="input-box">
-                                <input type="text" name="driverName" class="input-field" placeholder="Driver Name" pattern="[A-Za-z\s]+" title="Only letters and spaces are allowed" required>
-                                <i class="bx bx-user"></i>
-                            </div>
-                            <div class="input-box">
-                                <input type="text" name="driverAadhaarNumber" id="driverAadhaarNumber" class="input-field" placeholder="Driver Aadhaar Number" pattern="\d{12}" maxlength="12" required>
-                                <i class="bx bx-id-card"></i>
-                            </div>
-                            <div class="input-box">
-                                <input type="text" name="driverAddress" class="input-field" placeholder="Address" required>
-                                <i class="bx bx-map"></i>
-                            </div>
-                            <div class="input-box dropdown">
-                                <button type="button" name="addressProof" class="dropdown-button" id="addressProofDropdown">Address Proof</button>
-                                <div class="dropdown-content">
-                                    <a href="#" data-value="PAN ID">PAN ID</a>
-                                    <a href="#" data-value="Aadhaar ID">Aadhaar ID</a>
-                                    <a href="#" data-value="Voter ID">Voter ID</a>
-                                </div>
-                            </div>
-                            <div class="input-box">
-                                <input type="text" name="addressProofNumber" id="addressProofInput" class="input-field" placeholder="Enter ID Number" maxlength="10" required>
-                                <i class="bx bx-id-card"></i>
-                            </div>
-                            <div class="input-box">
-                                <input type="text" name="drivingLicenseNumber" id="drivingLicenseNumber" class="input-field" placeholder="Driving License Number" pattern="[A-Za-z0-9]{1,16}" maxlength="16" title="Only 16 alphanumeric characters are allowed" required>
-                                <i class="bx bx-id-card"></i>
-                            </div>
-                        </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div class="form-group">
+                        <label class="form-label">Secure Password</label>
+                        <input type="password" name="password" class="form-input" required>
                     </div>
-
-                    <!-- Slide 3: Vehicle Details -->
-                    <div class="slide">
-                        <header>Vehicle Details</header>
-                        <div class="two-columns">
-                            <div class="input-box">
-                                <input type="text" name="brandName" class="input-field" placeholder="Brand Name" required>
-                                <i class="bx bx-car"></i>
-                            </div>
-                            <div class="input-box">
-                                <input type="text" name="modelNameNumber" class="input-field" placeholder="Model Name/Number" required>
-                                <i class="bx bx-car"></i>
-                            </div>
-                            <div class="input-box">
-                                <input type="text" name="vehicleRegisteredNo" id="vehicleRegisteredNo" class="input-field" placeholder="Vehicle Registered No." maxlength="17" required>
-                                <i class="bx bx-car"></i>
-                            </div>
-                            <div class="input-box">
-                                <input type="file" name="vehiclePicture" id="vehicleImage" class="input-field" accept="image/*" required>
-                                <i class="bx bx-image"></i>
-                            </div>
-                        </div>
+                    <div class="form-group">
+                        <label class="form-label">Confirm Password</label>
+                        <input type="password" name="confirm_password" class="form-input" required>
                     </div>
+                </div>
 
-                    <!-- Slide 4: Image Uploads -->
-                    <div class="slide">
-                        <div class="two-columns">
-                            <div class="input-box">
-                                <input type="file" name="adminImage" id="adminImage" class="input-field" accept="image/*" required>
-                                <label for="adminImage">Admin Image</label>
-                            </div>
-                            <div class="input-box">
-                                <input type="file" name="aadhaarImage" id="adminAadhaarImage" class="input-field" accept="image/*" required>
-                                <label for="adminAadhaarImage">Aadhaar ID of Admin</label>
-                            </div>
-                            <div class="input-box">
-                                <input type="file" name="officeBillImage" id="officeBillImage" class="input-field" accept="image/*" required>
-                                <label for="officeBillImage">Electricity Bill of Office</label>
-                            </div>
-                            <div class="input-box">
-                                <input type="file" name="driverImage" id="driverImage" class="input-field" accept="image/*" required>
-                                <label for="driverImage">Driver Image</label>
-                            </div>
-                            <div class="input-box">
-                                <input type="file" name="addressProofImage" id="addressProofImage" class="input-field" accept="image/*" required>
-                                <label for="addressProofImage">Address Proof of Driver</label>
-                            </div>
-                        </div>
-                    </div>
+                <div class="form-group">
+                    <label class="form-label">Estimated Fleet Size</label>
+                    <select name="fleet_size" class="form-input" required style="appearance: none; cursor: pointer; background-color: rgba(0,0,0,0.5);">
+                        <option value="1-5 Vehicles" style="color: black;">1 - 5 Vehicles</option>
+                        <option value="6-20 Vehicles" style="color: black;">6 - 20 Vehicles</option>
+                        <option value="21+ Vehicles" style="color: black;">21+ Vehicles</option>
+                    </select>
+                </div>
 
-                    <!-- Navigation Buttons -->
-                    <div class="form-navigation">
-            <div class="nav-button-container">
-                <i class='bx bx-chevron-left' id="prevArrow"></i>
-                <button type="button" id="prevButton" class="nav-button">Previous</button>
-            </div>
-            <div class="nav-button-container">
-                <button type="button" id="nextButton" class="nav-button">Next</button>
-                <i class='bx bx-chevron-right' id="nextArrow"></i>
-            </div>
-        </div>
-                    <!-- Register Button -->
-                    <button type="submit" class="submit" id="registerBtn">Register</button>
-                </form>
-            </div>
+                <button type="submit" class="btn btn-danger" style="width: 100%; justify-content: center; margin-top: 10px; font-size: 16px;">
+                    Establish Secure Link <i class="fas fa-lock"></i>
+                </button>
+            </form>
+            
+            <p style="margin-top: 25px; color: var(--text-muted); font-size: 14px;">
+                Already integrated? <a href="signin.php" style="color: var(--neon-red); font-weight: 600;">System Login</a>
+            </p>
         </div>
     </div>
 
-    <script>
-let currentSlide = 0;
-    const slides = document.querySelectorAll('.slide');
-    const totalSlides = slides.length;
-    const nextButton = document.getElementById('nextButton');
-    const prevButton = document.getElementById('prevButton');
-    const nextArrow = document.getElementById('nextArrow');
-    const prevArrow = document.getElementById('prevArrow');
-    const registerBtn = document.getElementById('registerBtn');
-
-    function showSlide(index) {
-        slides.forEach((slide, i) => {
-            slide.classList.toggle('active', i === index);
-        });
-        if (index === totalSlides - 1) {
-            registerBtn.classList.add('visible');
-            nextButton.style.display = 'none';
-            nextArrow.style.display = 'none';
-        } else {
-            registerBtn.classList.remove('visible');
-            nextButton.style.display = 'inline-block';
-            nextArrow.style.display = 'inline-block';
-        }
-        prevButton.style.display = index === 0 ? 'none' : 'inline-block';
-        prevArrow.style.display = index === 0 ? 'none' : 'inline-block';
-    }
-
-    showSlide(currentSlide);
-
-    nextButton.addEventListener('click', () => {
-        if (currentSlide < totalSlides - 1) {
-            currentSlide++;
-            showSlide(currentSlide);
-        }
-    });
-
-    prevButton.addEventListener('click', () => {
-        if (currentSlide > 0) {
-            currentSlide--;
-            showSlide(currentSlide);
-        }
-    });
-
-    nextArrow.addEventListener('click', () => {
-        if (currentSlide < totalSlides - 1) {
-            currentSlide++;
-            showSlide(currentSlide);
-        }
-    });
-
-    prevArrow.addEventListener('click', () => {
-        if (currentSlide > 0) {
-            currentSlide--;
-            showSlide(currentSlide);
-        }
-    });
-
-       
-
-        // Handle dropdown for service selection
-        document.querySelectorAll('.dropdown-content a').forEach(item => {
-            item.addEventListener('click', function() {
-                this.closest('.dropdown').querySelector('.dropdown-button').textContent = this.textContent;
-                this.closest('.dropdown').querySelector('.dropdown-content').style.display = 'none';
-                // Store selected value in hidden input or use it as needed
-                document.querySelector('input[name="serviceRequired"]').value = this.dataset.value;
-            });
-        });
-
-        // Handle address proof dropdown
-        document.getElementById('addressProofDropdown').addEventListener('click', function() {
-            this.nextElementSibling.style.display = 'block';
-        });
-
-        document.querySelectorAll('#addressProofDropdown + .dropdown-content a').forEach(item => {
-            item.addEventListener('click', function() {
-                const value = this.dataset.value;
-                document.getElementById('addressProofInput').placeholder = `Enter ${value} Number`;
-                document.getElementById('addressProofInput').value = '';
-                this.parentElement.style.display = 'none';
-            });
-        });
-
-        // Optional: Form validation and input sanitization
-    </script>
 </body>
 </html>

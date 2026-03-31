@@ -44,10 +44,10 @@ To run the Central Command System web portal locally, you will need a server env
    * Open your browser and navigate to `http://localhost/aetms/index.php`.
 
 ## 🤝 The Architects
-Developed by the **Tech Defenders Community** at **JIS College of Engineering**, pioneering smart-city solutions for modern urban challenges.
+Developed by the **Risers Community** at **JIS College of Engineering**, pioneering smart-city solutions for modern urban challenges.
 
 * **System Architect:** Rajat Mitra
-* **Hardware Lead:** Roshan Kumar
+* **Hardware Lead:** Roshan Kumar Yadav
 * **Routing Algorithms:** Sagar Shaw
 * **Backend Development:** Bittu Roy
 * **Infrastructure:** Ayan Sarkar
