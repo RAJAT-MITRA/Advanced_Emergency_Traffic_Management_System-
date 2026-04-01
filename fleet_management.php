@@ -9,23 +9,31 @@ if (!isset($_SESSION['user_id'])) {
 $agency_name = $_SESSION['agency_name'] ?? 'Unknown Agency';
 $service_type = $_SESSION['service_type'] ?? 'Emergency Medical Services (EMS)';
 
+// Dynamic UI Logic
 if (strpos($service_type, 'Law Enforcement') !== false) {
     $ui_icon_main = 'fa-shield-halved';
-    $ui_icon_fleet = 'fa-car-on';
+    $ui_icon_fleet = 'fa-car-side';
     $ui_term_fleet = 'Patrol Units';
+    $ui_term_dispatch = 'Active Incidents';
     $ui_color = 'var(--neon-blue)';
+    $ui_hex = '#0ea5e9';
     $ui_avatar = substr($agency_name, 0, 2);
 } elseif (strpos($service_type, 'Fire') !== false) {
     $ui_icon_main = 'fa-fire-extinguisher';
-    $ui_icon_fleet = 'fa-fire-truck';
+    $ui_icon_fleet = 'fa-truck-fast';
     $ui_term_fleet = 'Fire Apparatus';
+    $ui_term_dispatch = 'Active Alarms';
     $ui_color = '#f59e0b'; 
+    $ui_hex = '#f59e0b';
     $ui_avatar = substr($agency_name, 0, 2);
 } else {
+    // Default to Medical / EMS
     $ui_icon_main = 'fa-truck-medical';
     $ui_icon_fleet = 'fa-ambulance';
     $ui_term_fleet = 'Ambulance Units';
+    $ui_term_dispatch = 'Critical Dispatches';
     $ui_color = 'var(--neon-red)';
+    $ui_hex = '#ef4444';
     $ui_avatar = substr($agency_name, 0, 2);
 }
 ?>

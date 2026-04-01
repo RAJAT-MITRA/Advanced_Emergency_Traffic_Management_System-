@@ -4,20 +4,24 @@ if (!isset($_SESSION['user_id'])) { header("Location: gateway.php"); exit(); }
 $agency_name = $_SESSION['agency_name'] ?? 'Unknown Agency';
 $service_type = $_SESSION['service_type'] ?? 'Emergency Medical Services (EMS)';
 
+// Dynamic UI Logic
 if (strpos($service_type, 'Law Enforcement') !== false) {
     $ui_icon_main = 'fa-shield-halved';
-    $ui_icon_fleet = 'fa-car-on';
+    $ui_icon_fleet = 'fa-car-side'; // Changed from fa-car-on
     $ui_color = 'var(--neon-blue)';
+    $ui_hex = '#0ea5e9'; 
     $ui_avatar = substr($agency_name, 0, 2);
 } elseif (strpos($service_type, 'Fire') !== false) {
     $ui_icon_main = 'fa-fire-extinguisher';
-    $ui_icon_fleet = 'fa-fire-truck';
+    $ui_icon_fleet = 'fa-truck-fast'; // Changed from fa-fire-truck (often Pro-restricted)
     $ui_color = '#f59e0b'; 
+    $ui_hex = '#f59e0b'; 
     $ui_avatar = substr($agency_name, 0, 2);
 } else {
     $ui_icon_main = 'fa-truck-medical';
-    $ui_icon_fleet = 'fa-ambulance';
+    $ui_icon_fleet = 'fa-ambulance'; // Standard Free Icon
     $ui_color = 'var(--neon-red)';
+    $ui_hex = '#ef4444'; 
     $ui_avatar = substr($agency_name, 0, 2);
 }
 ?>
