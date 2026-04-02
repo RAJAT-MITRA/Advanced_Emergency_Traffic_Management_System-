@@ -43,7 +43,6 @@ body {
 
 /* =========================================================
    PERFECTED AMBIENT BACKGROUND ANIMATION 
-   (Smooth, Wide Drifting & Noticeable Expansion)
 ========================================================= */
 .ambient-bg {
     position: fixed;
@@ -56,25 +55,22 @@ body {
 .orb {
     position: absolute;
     border-radius: 50%;
-    filter: blur(90px); /* Just sharp enough to show rich color */
-    /* 25-second loop ensures the movement is wide but elegantly slow */
+    filter: blur(90px);
     animation: smoothDrift 25s infinite alternate ease-in-out; 
 }
 
-/* 3 Dynamic Telemetry Orbs - Opacities tuned for clear visibility */
 .orb-1 { width: 45vw; height: 45vw; background: var(--neon-blue); top: -10%; left: -10%; opacity: 0.25; }
 .orb-2 { width: 40vw; height: 40vw; background: var(--neon-red); bottom: -10%; right: -10%; animation-delay: -8s; opacity: 0.20; }
 .orb-3 { width: 35vw; height: 35vw; background: #8b5cf6; top: 20%; left: 30%; animation-delay: -16s; opacity: 0.15; }
 
-/* The Keyframes: Noticeable movement across the screen AND significant growing/shrinking */
 @keyframes smoothDrift {
     0% { transform: translate(0, 0) scale(0.8); }
     50% { transform: translate(8vw, 12vh) scale(1.1); }
-    100% { transform: translate(15vw, 20vh) scale(1.3); } /* Widens out significantly */
+    100% { transform: translate(15vw, 20vh) scale(1.3); } 
 }
 
 /* =========================================================
-   SECTION BACKGROUNDS (Frosted Glass Panels) 
+   SECTION BACKGROUNDS
 ========================================================= */
 section {
     scroll-margin-top: 80px;
@@ -134,7 +130,7 @@ section {
 .text-red { color: var(--neon-red); text-shadow: 0 0 15px var(--red-glow); }
 
 /* =========================================================
-   GLASS CARDS (Color-Shifting Tech Hover)
+   GLASS CARDS
 ========================================================= */
 .glass-card {
     background: var(--glass-bg-dark);
@@ -150,7 +146,7 @@ section {
 
 .glass-card:hover {
     transform: translateY(-8px);
-    background: rgba(14, 165, 233, 0.15); /* Tech Blue Tint */
+    background: rgba(14, 165, 233, 0.15); 
     border-color: rgba(14, 165, 233, 0.4);
     box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5), inset 0 0 20px rgba(14, 165, 233, 0.1);
 }
@@ -213,20 +209,100 @@ section {
 }
 .glass-card:hover .arch-icon { background: rgba(14, 165, 233, 0.2); border-color: rgba(14, 165, 233, 0.4); color: var(--neon-blue); }
 
-/* --- TEAM --- */
-.team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 30px; }
-.team-card { padding: 30px 20px; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.team-img-wrapper { width: 130px; height: 130px; border-radius: 50%; margin-bottom: 20px; border: 3px solid rgba(255, 255, 255, 0.1); transition: all 0.4s ease; overflow: hidden; }
-.team-card:hover .team-img-wrapper { border-color: var(--neon-blue); transform: scale(1.05); box-shadow: 0 0 25px var(--blue-glow); }
-.team-img-wrapper img { width: 100%; height: 100%; object-fit: cover; }
+/* =========================================================
+   TEAM SECTION GRID
+========================================================= */
+.team-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 24px;
+    margin-top: 40px;
+}
 
-/* --- GATEWAY LAYOUT --- */
-.gateway-wrapper { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 40px 5%; }
-.gateway-container { max-width: 1000px; width: 100%; }
-.gateway-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 40px; }
-.gateway-card { text-align: center; padding: 60px 40px; }
-.gateway-icon { font-size: 60px; color: var(--neon-blue); margin-bottom: 20px; text-shadow: 0 0 20px var(--blue-glow); }
-.gateway-card.register-card .gateway-icon { color: var(--neon-red); text-shadow: 0 0 20px var(--red-glow); }
+.team-card {
+    text-align: center;
+    padding: 30px 20px;
+    flex: 1 1 200px;
+    max-width: 250px;
+}
+
+.team-card h3 { font-size: 18px; margin-bottom: 5px; color: #fff; }
+.team-card p { font-size: 13px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; }
+
+.team-img-wrapper {
+    width: 110px;         
+    height: 110px;        
+    margin: 0 auto 20px auto;
+    border-radius: 50%;
+    overflow: hidden;     
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--bg-shade-2); 
+    transition: all 0.3s ease;
+}
+
+.glass-card:hover .team-img-wrapper {
+    border-color: var(--neon-blue);
+    box-shadow: 0 0 15px var(--blue-glow);
+}
+
+.team-img-wrapper img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;    
+    display: block;
+}
+
+/* =========================================
+   LANDING PAGE FOOTER (PERFECTLY CENTERED)
+========================================= */
+.landing-footer {
+    background: var(--bg-shade-2);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    border-top: 1px solid var(--glass-border);
+    padding: 60px 20px 30px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;    /* Forces items to the horizontal center */
+    justify-content: center;
+    text-align: center;
+    position: relative;
+    z-index: 10;
+    width: 100%;
+}
+
+.landing-footer .logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 28px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 10px;
+    letter-spacing: 1px;
+}
+
+.landing-footer-subtitle {
+    color: var(--text-muted);
+    font-size: 15px;
+    margin-bottom: 25px;
+    font-weight: 400;
+}
+
+.landing-footer-copy {
+    color: rgba(148, 163, 184, 0.4);
+    font-size: 13px;
+    border-top: 1px solid rgba(255,255,255,0.05); /* Subtle separator line */
+    padding-top: 20px;
+    width: 100%;
+    max-width: 500px;
+    margin: 0 auto;
+}
 
 /* --- RESPONSIVE --- */
 @media (max-width: 992px) {
@@ -239,5 +315,4 @@ section {
     .nav-links { display: none; }
     .hero h1 { font-size: 40px; }
     section { padding: 60px 5%; }
-    .gateway-grid { grid-template-columns: 1fr; }
 }

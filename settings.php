@@ -8,6 +8,34 @@ header("Pragma: no-cache");
 session_start();
 if (!isset($_SESSION['user_id'])) { header("Location: gateway.php"); exit(); }
 
+// ---------------------------------------------------------
+// RESTORED: CLEAR CACHE LOGIC
+// ---------------------------------------------------------
+if (isset($_GET['action']) && $_GET['action'] === 'clear_cache') {
+    // Save login state before wiping
+    $saved_user = $_SESSION['user_id'];
+    $saved_agency = $_SESSION['agency_name'] ?? 'Unknown Agency';
+    $saved_service = $_SESSION['service_type'] ?? 'Emergency Medical Services (EMS)';
+
+    // Nuke the session
+    session_unset(); 
+    
+    // Restore login state
+    $_SESSION['user_id'] = $saved_user;
+    $_SESSION['agency_name'] = $saved_agency;
+    $_SESSION['service_type'] = $saved_service;
+    
+    $_SESSION['flash_msg'] = "System Cache Cleared. History Reset to Default.";
+    header("Location: settings.php");
+    exit();
+}
+
+// ---------------------------------------------------------
+// IMAGE FOLDER LOGIC (Prevents Broken Avatars)
+// ---------------------------------------------------------
+$upload_dir = 'uploads/';
+if (!is_dir($upload_dir)) { mkdir($upload_dir, 0755, true); }
+
 // Handle Form Submissions & Updates
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['action'])) {
@@ -17,10 +45,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['admin_phone'] = htmlspecialchars($_POST['admin_phone'] ?? '');
             $_SESSION['hq_address'] = htmlspecialchars($_POST['hq_address'] ?? '');
 
-            // Handle Profile/Logo Upload via Base64
+            // Handle Profile/Logo Upload safely to a folder
             if (isset($_FILES['org_logo']) && $_FILES['org_logo']['error'] == 0) {
-                $data = file_get_contents($_FILES['org_logo']['tmp_name']);
-                $_SESSION['agency_logo'] = 'data:' . $_FILES['org_logo']['type'] . ';base64,' . base64_encode($data);
+                $filename = 'saved_logo_' . time() . '.' . pathinfo($_FILES['org_logo']['name'], PATHINFO_EXTENSION);
+                $target_path = $upload_dir . $filename;
+                if (move_uploaded_file($_FILES['org_logo']['tmp_name'], $target_path)) {
+                    $_SESSION['agency_logo'] = $target_path;
+                }
             }
             $_SESSION['flash_msg'] = "Organization Profile updated successfully.";
         }
@@ -151,7 +182,7 @@ $has_custom_logo = isset($_SESSION['agency_logo']);
         .form-control:focus { border-color: var(--agency-color); box-shadow: 0 0 0 3px rgba(<?php echo hexdec(substr($ui_hex, 1, 2)); ?>, <?php echo hexdec(substr($ui_hex, 3, 2)); ?>, <?php echo hexdec(substr($ui_hex, 5, 2)); ?>, 0.1); }
         .form-control:disabled, .form-control[readonly] { background: rgba(255,255,255,0.02); color: var(--text-muted); cursor: not-allowed; }
 
-        .btn-submit { background: var(--agency-color); color: #fff; border: none; padding: 12px 20px; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; transition: 0.3s; display: inline-flex; align-items: center; gap: 8px; }
+        .btn-submit { background: var(--agency-color); color: #fff; border: none; padding: 12px 20px; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; transition: 0.3s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
         .btn-submit:hover { filter: brightness(1.2); transform: translateY(-2px); }
 
         /* PROFILE IMAGE UPLOADER */
@@ -173,6 +204,9 @@ $has_custom_logo = isset($_SESSION['agency_logo']);
         .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: #94a3b8; transition: .4s; border-radius: 50%; }
         input:checked + .slider { background-color: var(--success-green); }
         input:checked + .slider:before { transform: translateX(20px); background-color: #fff; }
+
+        /* MAINTENANCE PANEL */
+        .maintenance-box { background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); padding: 20px; border-radius: 12px; margin-top: 15px; }
 
     </style>
 </head>
@@ -218,189 +252,206 @@ $has_custom_logo = isset($_SESSION['agency_logo']);
 
             <div class="settings-grid">
                 
-                <div class="panel">
-                    <div class="panel-title" style="color: <?php echo $ui_color; ?>;"><i class="fas fa-building"></i> Organization Profile</div>
+                <div style="display: flex; flex-direction: column; gap: 24px;">
                     
-                    <form action="settings.php" method="POST" enctype="multipart/form-data">
-                        <input type="hidden" name="action" value="update_profile">
+                    <div class="panel">
+                        <div class="panel-title" style="color: <?php echo $ui_color; ?>;"><i class="fas fa-building"></i> Organization Profile</div>
                         
-                        <div class="profile-upload-wrapper">
-                            <?php if ($has_custom_logo): ?>
-                                <img src="<?php echo $_SESSION['agency_logo']; ?>" class="profile-img-preview" id="imgPreview">
-                            <?php else: ?>
-                                <div class="profile-img-preview" id="imgPreview" style="text-transform: uppercase;"><?php echo htmlspecialchars($ui_avatar_text); ?></div>
-                            <?php endif; ?>
+                        <form action="settings.php" method="POST" enctype="multipart/form-data">
+                            <input type="hidden" name="action" value="update_profile">
                             
-                            <div>
-                                <div class="upload-btn-wrapper">
-                                    <div class="upload-btn-ui"><i class="fas fa-camera"></i> Change Logo</div>
-                                    <input type="file" name="org_logo" accept="image/jpeg, image/png" onchange="previewImage(this)">
+                            <div class="profile-upload-wrapper">
+                                <?php if ($has_custom_logo): ?>
+                                    <img src="<?php echo $_SESSION['agency_logo']; ?>" class="profile-img-preview" id="imgPreview">
+                                <?php else: ?>
+                                    <div class="profile-img-preview" id="imgPreview" style="text-transform: uppercase;"><?php echo htmlspecialchars($ui_avatar_text); ?></div>
+                                <?php endif; ?>
+                                
+                                <div>
+                                    <div class="upload-btn-wrapper">
+                                        <div class="upload-btn-ui"><i class="fas fa-camera"></i> Change Logo</div>
+                                        <input type="file" name="org_logo" accept="image/jpeg, image/png" onchange="previewImage(this)">
+                                    </div>
+                                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 5px;">Recommended: 256x256px JPG/PNG.</div>
                                 </div>
-                                <div style="font-size: 11px; color: var(--text-muted); margin-top: 5px;">Recommended: 256x256px JPG/PNG.</div>
                             </div>
-                        </div>
 
-                        <div class="form-group">
-                            <label class="form-label">Agency / Authority Name</label>
-                            <input type="text" name="agency_name" class="form-control" value="<?php echo htmlspecialchars($agency_name); ?>" required>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Service Type (Uneditable)</label>
-                            <input type="text" class="form-control" value="<?php echo htmlspecialchars($service_type); ?>" readonly>
-                        </div>
-
-                        <div class="form-row">
                             <div class="form-group">
-                                <label class="form-label">Primary Admin Email</label>
-                                <input type="email" name="admin_email" class="form-control" value="<?php echo htmlspecialchars($admin_email); ?>" required>
+                                <label class="form-label">Agency / Authority Name</label>
+                                <input type="text" name="agency_name" class="form-control" value="<?php echo htmlspecialchars($agency_name); ?>" required>
                             </div>
+
                             <div class="form-group">
-                                <label class="form-label">Contact Number</label>
-                                <input type="tel" name="admin_phone" class="form-control" value="<?php echo htmlspecialchars($admin_phone); ?>">
+                                <label class="form-label">Service Type (Uneditable)</label>
+                                <input type="text" class="form-control" value="<?php echo htmlspecialchars($service_type); ?>" readonly>
                             </div>
-                        </div>
 
-                        <div class="form-group">
-                            <label class="form-label">Headquarters Address</label>
-                            <input type="text" name="hq_address" class="form-control" value="<?php echo htmlspecialchars($hq_address); ?>">
-                        </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label class="form-label">Primary Admin Email</label>
+                                    <input type="email" name="admin_email" class="form-control" value="<?php echo htmlspecialchars($admin_email); ?>" required>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Contact Number (+91)</label>
+                                    <input type="tel" name="admin_phone" class="form-control" value="<?php echo htmlspecialchars($admin_phone); ?>">
+                                </div>
+                            </div>
 
-                        <button type="submit" class="btn-submit" style="margin-top: 10px;"><i class="fas fa-save"></i> Save Profile</button>
-                    </form>
+                            <div class="form-group">
+                                <label class="form-label">Headquarters Address</label>
+                                <input type="text" name="hq_address" class="form-control" value="<?php echo htmlspecialchars($hq_address); ?>">
+                            </div>
+
+                            <button type="submit" class="btn-submit" style="margin-top: 10px;"><i class="fas fa-save"></i> Save Profile</button>
+                        </form>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-title" style="color: var(--success-green);"><i class="fas fa-sliders-h"></i> Operational Preferences</div>
+                        
+                        <form action="settings.php" method="POST">
+                            <input type="hidden" name="action" value="update_prefs">
+                            
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label class="form-label">System Timezone</label>
+                                    <select class="form-control">
+                                        <option value="IST" selected>Asia/Kolkata (IST)</option>
+                                        <option value="UTC">Universal Time (UTC)</option>
+                                        <option value="EST">Eastern Time (EST)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Distance Metric</label>
+                                    <select class="form-control">
+                                        <option value="km" selected>Kilometers (km)</option>
+                                        <option value="mi">Miles (mi)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div style="margin-top: 10px;">
+                                <label class="form-label" style="margin-bottom: 10px; display: block;">Notification Routing</label>
+                                
+                                <div class="switch-group" style="border-top: 1px solid rgba(255,255,255,0.03);">
+                                    <div class="switch-label">
+                                        <span>SMS Alerts</span>
+                                        <span class="switch-sub">Dispatch alerts directly to personnel phones.</span>
+                                    </div>
+                                    <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
+                                </div>
+                                <div class="switch-group">
+                                    <div class="switch-label">
+                                        <span>Push Notifications</span>
+                                        <span class="switch-sub">Browser notifications for incoming Priority 1 calls.</span>
+                                    </div>
+                                    <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
+                                </div>
+                                <div class="switch-group">
+                                    <div class="switch-label">
+                                        <span>Daily Summary Emails</span>
+                                        <span class="switch-sub">Send End-of-Day PDF reports to Admin Email.</span>
+                                    </div>
+                                    <label class="switch"><input type="checkbox"><span class="slider"></span></label>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn-submit" style="margin-top: 20px; background: var(--success-green);"><i class="fas fa-check"></i> Save Preferences</button>
+                        </form>
+                    </div>
+
                 </div>
 
-                <div class="panel">
-                    <div class="panel-title" style="color: var(--neon-red);"><i class="fas fa-shield-alt"></i> Security & Access</div>
+                <div style="display: flex; flex-direction: column; gap: 24px;">
                     
-                    <form action="settings.php" method="POST">
-                        <input type="hidden" name="action" value="update_security">
+                    <div class="panel">
+                        <div class="panel-title" style="color: var(--neon-red);"><i class="fas fa-shield-alt"></i> Security & Access</div>
                         
-                        <div class="form-group">
-                            <label class="form-label">Current Password</label>
-                            <input type="password" class="form-control" placeholder="••••••••">
-                        </div>
-                        <div class="form-row">
+                        <form action="settings.php" method="POST">
+                            <input type="hidden" name="action" value="update_security">
+                            
                             <div class="form-group">
-                                <label class="form-label">New Password</label>
+                                <label class="form-label">Current Password</label>
                                 <input type="password" class="form-control" placeholder="••••••••">
                             </div>
-                            <div class="form-group">
-                                <label class="form-label">Confirm New Password</label>
-                                <input type="password" class="form-control" placeholder="••••••••">
-                            </div>
-                        </div>
-
-                        <div style="margin-top: 15px; background: rgba(0,0,0,0.2); padding: 0 15px; border-radius: 8px; border: 1px solid var(--border-color);">
-                            <div class="switch-group">
-                                <div class="switch-label">
-                                    <span>Two-Factor Authentication (2FA)</span>
-                                    <span class="switch-sub">Require OTP on login from new devices.</span>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label class="form-label">New Password</label>
+                                    <input type="password" class="form-control" placeholder="••••••••">
                                 </div>
-                                <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
-                            </div>
-                            <div class="switch-group" style="border: none;">
-                                <div class="switch-label">
-                                    <span>Strict Session Timeout</span>
-                                    <span class="switch-sub">Auto-logout after 30 minutes of inactivity.</span>
+                                <div class="form-group">
+                                    <label class="form-label">Confirm New Password</label>
+                                    <input type="password" class="form-control" placeholder="••••••••">
                                 </div>
-                                <label class="switch"><input type="checkbox"><span class="slider"></span></label>
                             </div>
+
+                            <div style="margin-top: 15px; background: rgba(0,0,0,0.2); padding: 0 15px; border-radius: 8px; border: 1px solid var(--border-color);">
+                                <div class="switch-group">
+                                    <div class="switch-label">
+                                        <span>Two-Factor Authentication (2FA)</span>
+                                        <span class="switch-sub">Require OTP on login from new devices.</span>
+                                    </div>
+                                    <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
+                                </div>
+                                <div class="switch-group" style="border: none;">
+                                    <div class="switch-label">
+                                        <span>Strict Session Timeout</span>
+                                        <span class="switch-sub">Auto-logout after 30 minutes of inactivity.</span>
+                                    </div>
+                                    <label class="switch"><input type="checkbox"><span class="slider"></span></label>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn-submit" style="margin-top: 20px; background: var(--neon-red); margin-bottom: 20px;"><i class="fas fa-lock"></i> Update Security</button>
+                        </form>
+
+                        <div class="maintenance-box">
+                            <h4 style="font-size: 14px; color: #fff; margin-bottom: 5px;"><i class="fas fa-database" style="color: var(--neon-red); margin-right: 5px;"></i> Developer Maintenance</h4>
+                            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 15px; line-height: 1.4;">
+                                If you edit your PHP code and the old data keeps showing up, it means the browser is holding the old session memory.
+                            </p>
+                            <a href="?action=clear_cache" class="btn-submit" style="background: var(--neon-red); width: 100%; justify-content: center;" onclick="return confirm('Warning: This will reset all dummy data, personnel, and fleet lists back to default. Do you want to proceed?');">
+                                <i class="fas fa-trash-alt"></i> Force Clear Cache & History
+                            </a>
                         </div>
+                    </div>
 
-                        <button type="submit" class="btn-submit" style="margin-top: 20px; background: var(--neon-red);"><i class="fas fa-lock"></i> Update Security</button>
-                    </form>
-                </div>
-
-                <div class="panel">
-                    <div class="panel-title" style="color: var(--success-green);"><i class="fas fa-sliders-h"></i> Operational Preferences</div>
-                    
-                    <form action="settings.php" method="POST">
-                        <input type="hidden" name="action" value="update_prefs">
+                    <div class="panel">
+                        <div class="panel-title" style="color: var(--warning-yellow);"><i class="fas fa-plug"></i> External Integrations</div>
                         
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label class="form-label">System Timezone</label>
-                                <select class="form-control">
-                                    <option value="IST" selected>Asia/Kolkata (IST)</option>
-                                    <option value="UTC">Universal Time (UTC)</option>
-                                    <option value="EST">Eastern Time (EST)</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">Distance Metric</label>
-                                <select class="form-control">
-                                    <option value="km" selected>Kilometers (km)</option>
-                                    <option value="mi">Miles (mi)</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div style="margin-top: 10px;">
-                            <label class="form-label" style="margin-bottom: 10px; display: block;">Notification Routing</label>
+                        <form action="settings.php" method="POST">
+                            <input type="hidden" name="action" value="update_api">
                             
-                            <div class="switch-group" style="border-top: 1px solid rgba(255,255,255,0.03);">
-                                <div class="switch-label">
-                                    <span>SMS Alerts</span>
-                                    <span class="switch-sub">Dispatch alerts directly to personnel phones.</span>
-                                </div>
-                                <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
-                            </div>
-                            <div class="switch-group">
-                                <div class="switch-label">
-                                    <span>Push Notifications</span>
-                                    <span class="switch-sub">Browser notifications for incoming Priority 1 calls.</span>
-                                </div>
-                                <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
-                            </div>
-                            <div class="switch-group">
-                                <div class="switch-label">
-                                    <span>Daily Summary Emails</span>
-                                    <span class="switch-sub">Send End-of-Day PDF reports to Admin Email.</span>
-                                </div>
-                                <label class="switch"><input type="checkbox"><span class="slider"></span></label>
-                            </div>
-                        </div>
-
-                        <button type="submit" class="btn-submit" style="margin-top: 20px; background: var(--success-green);"><i class="fas fa-check"></i> Save Preferences</button>
-                    </form>
-                </div>
-
-                <div class="panel">
-                    <div class="panel-title" style="color: var(--warning-yellow);"><i class="fas fa-plug"></i> External Integrations</div>
-                    
-                    <form action="settings.php" method="POST">
-                        <input type="hidden" name="action" value="update_api">
-                        
-                        <div class="form-group">
-                            <label class="form-label">Map & Routing Provider (Google Maps / Mapbox)</label>
-                            <input type="password" class="form-control" placeholder="API Key" value="AIzaSyBxxxxxxxxxxxxxxxxxxxxxxxxx">
-                        </div>
-                        
-                        <div class="form-group">
-                            <label class="form-label">City Traffic Grid Endpoint (Smart City API)</label>
-                            <input type="url" class="form-control" value="https://api.kalyani-smartgrid.gov.in/v1/intersections">
-                        </div>
-
-                        <div class="form-row">
                             <div class="form-group">
-                                <label class="form-label">SMS Gateway (Twilio SID)</label>
-                                <input type="password" class="form-control" value="AC840d2a2...">
+                                <label class="form-label">Map & Routing Provider (Google Maps / Mapbox)</label>
+                                <input type="password" class="form-control" placeholder="API Key" value="AIzaSyBxxxxxxxxxxxxxxxxxxxxxxxxx">
                             </div>
+                            
                             <div class="form-group">
-                                <label class="form-label">Weather Data (OpenWeather)</label>
-                                <input type="password" class="form-control" value="8472910bd...">
+                                <label class="form-label">City Traffic Grid Endpoint (Smart City API)</label>
+                                <input type="url" class="form-control" value="https://api.kalyani-smartgrid.gov.in/v1/intersections">
                             </div>
-                        </div>
 
-                        <div style="margin-top: 15px; padding: 10px 15px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; font-size: 12px; color: var(--warning-yellow);">
-                            <i class="fas fa-info-circle"></i> Invalid API keys will disable real-time routing and AETMS preemption features.
-                        </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label class="form-label">SMS Gateway (Twilio SID)</label>
+                                    <input type="password" class="form-control" value="AC840d2a2...">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Weather Data (OpenWeather)</label>
+                                    <input type="password" class="form-control" value="8472910bd...">
+                                </div>
+                            </div>
 
-                        <button type="submit" class="btn-submit" style="margin-top: 20px; background: var(--warning-yellow); color: #000;"><i class="fas fa-sync-alt"></i> Sync Integrations</button>
-                    </form>
+                            <div style="margin-top: 15px; padding: 10px 15px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; font-size: 12px; color: var(--warning-yellow);">
+                                <i class="fas fa-info-circle"></i> Invalid API keys will disable real-time routing and AETMS preemption features.
+                            </div>
+
+                            <button type="submit" class="btn-submit" style="margin-top: 20px; background: var(--warning-yellow); color: #000;"><i class="fas fa-sync-alt"></i> Sync Integrations</button>
+                        </form>
+                    </div>
+
                 </div>
-
             </div>
         </div>
     </main>
@@ -412,7 +463,6 @@ $has_custom_logo = isset($_SESSION['agency_logo']);
                 var reader = new FileReader();
                 reader.onload = function(e) {
                     var previewDiv = document.getElementById('imgPreview');
-                    // Create an img tag inside the preview div if it doesn't exist, or replace its background
                     previewDiv.innerHTML = `<img src="${e.target.result}" style="width:100%; height:100%; object-fit:cover;">`;
                     previewDiv.style.border = "2px solid var(--agency-color)";
                 }

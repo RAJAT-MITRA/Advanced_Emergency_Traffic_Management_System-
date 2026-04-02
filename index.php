@@ -185,21 +185,55 @@
             </div>
             
             <div class="team-grid">
-                <div class="glass-card team-card reveal"><div class="team-img-wrapper"><img src="images/team2.jpg" alt="Rajat Mitra"></div><h3>Rajat Mitra</h3><p class="text-red">System Architect</p></div>
-                <div class="glass-card team-card reveal reveal-delay-1"><div class="team-img-wrapper"><img src="images/team1.png" alt="Roshan Kumar"></div><h3>Roshan Kumar</h3><p class="text-red">Hardware Lead</p></div>
-                <div class="glass-card team-card reveal reveal-delay-2"><div class="team-img-wrapper"><img src="images/team3.jpg" alt="Sagar Shaw"></div><h3>Sagar Shaw</h3><p class="text-red">Routing Algorithms</p></div>
-                <div class="glass-card team-card reveal"><div class="team-img-wrapper"><img src="images/team4.jpg" alt="Bittu Roy"></div><h3>Bittu Roy</h3><p class="text-red">Backend Dev</p></div>
-                <div class="glass-card team-card reveal reveal-delay-1"><div class="team-img-wrapper"><img src="images/team5.jpg" alt="Ayan Sarkar"></div><h3>Ayan Sarkar</h3><p class="text-red">Infrastructure</p></div>
+                <div class="glass-card team-card reveal">
+                    <div class="team-img-wrapper">
+                        <img src="images/Rajat.jpg" alt="Rajat Mitra" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=Rajat+Mitra&background=0b1320&color=0ea5e9&rounded=true';">
+                    </div>
+                    <h3>Rajat Mitra</h3>
+                    <p class="text-red">System Architect</p>
+                </div>
+                
+                <div class="glass-card team-card reveal reveal-delay-1">
+                    <div class="team-img-wrapper">
+                        <img src="images/Roshan.png" alt="Roshan Kumar" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=Roshan+Kumar&background=0b1320&color=ef4444&rounded=true';">
+                    </div>
+                    <h3>Roshan Kumar</h3>
+                    <p class="text-red">Hardware Lead</p>
+                </div>
+                
+                <div class="glass-card team-card reveal reveal-delay-2">
+                    <div class="team-img-wrapper">
+                        <img src="images/Sagar.jpeg" alt="Sagar Shaw" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=Sagar+Shaw&background=0b1320&color=ef4444&rounded=true';">
+                    </div>
+                    <h3>Sagar Shaw</h3>
+                    <p class="text-red">Routing Algorithms</p>
+                </div>
+                
+                <div class="glass-card team-card reveal">
+                    <div class="team-img-wrapper">
+                        <img src="images/Bittu.png" alt="Bittu Roy" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=Bittu+Roy&background=0b1320&color=ef4444&rounded=true';">
+                    </div>
+                    <h3>Bittu Roy</h3>
+                    <p class="text-red">Backend Dev</p>
+                </div>
+                
+                <div class="glass-card team-card reveal reveal-delay-1">
+                    <div class="team-img-wrapper">
+                        <img src="images/Ayan.png" alt="Ayan Sarkar" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=Ayan+Sarkar&background=0b1320&color=ef4444&rounded=true';">
+                    </div>
+                    <h3>Ayan Sarkar</h3>
+                    <p class="text-red">Infrastructure</p>
+                </div>
             </div>
         </div>
     </section>
 
-    <footer class="bg-dark-1" style="text-align: center; padding: 40px 20px; border-top: 1px solid var(--glass-border);">
-        <div class="logo" style="justify-content: center; margin-bottom: 15px; font-size: 24px;">
+    <footer class="landing-footer">
+        <div class="logo">
             <i class="fas fa-truck-medical text-red"></i> AETMS
         </div>
-        <p style="color: var(--text-muted); font-size: 15px;">Advance Emergency Traffic Management System.</p>
-        <p style="color: var(--text-muted); font-size: 14px; margin-top: 10px;">&copy; <?php echo date("Y"); ?> All Rights Reserved.</p>
+        <div class="landing-footer-subtitle">Advance Emergency Traffic Management System.</div>
+        <div class="landing-footer-copy">&copy; <?php echo date("Y"); ?> All Rights Reserved.</div>
     </footer>
 
     <script>
