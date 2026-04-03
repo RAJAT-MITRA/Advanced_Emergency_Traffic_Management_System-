@@ -185,6 +185,7 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
         <a href="dashboard.php" class="brand"><i class="logo"><img src="images/Aetms.png" alt="AETMS Logo" style="height: 45px; width: auto; object-fit: contain;"></i> AETMS</a>
         <ul class="nav-menu">
             <li class="nav-item"><a href="dashboard.php" class="nav-link"><i class="fas fa-border-all"></i> Command Center</a></li>
+            <li class="nav-item"><a href="dispatch.php" class="nav-link"><i class="fas fa-headset"></i> Dispatch Console</a></li>
             <li class="nav-item"><a href="fleet_management.php" class="nav-link"><i class="fas <?php echo $ui_icon_fleet; ?>"></i> Fleet Management</a></li>
             <li class="nav-item"><a href="live_tracking.php" class="nav-link active"><i class="fas fa-map-location-dot"></i> Live Tracking</a></li>
             <li class="nav-item"><a href="analytics.php" class="nav-link"><i class="fas fa-chart-line"></i> Analytics & Logs</a></li>
@@ -282,8 +283,7 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
         map.on('zoom', updateMarkerScale);
         updateMarkerScale(); 
 
-        L.polyline(route_unit04, {color: '<?php echo $ui_hex; ?>', weight: 4, opacity: 0.5, dashArray: '5, 10'}).addTo(map);
-        L.polyline(route_unit09, {color: '#ef4444', weight: 4, opacity: 0.5, dashArray: '5, 10'}).addTo(map);
+        // REMOVED THE POLYLINE DRAWING CODE HERE
 
         const trafficLights = [
             { id: 'tl_kly1', coords: [22.9750, 88.4325], name: 'Kalyani: ITI More' },
@@ -374,7 +374,9 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
             activeUnits.forEach(unit => {
                 if(unit.isEmergency && unit.path) {
                     let targetWaypoint = unit.path[unit.pathIndex];
-                    let moveResult = moveTowards(unit.coords, targetWaypoint, 0.00008); 
+                    
+                    // FIXED: Speed slowed down drastically from 0.00008 to 0.000015
+                    let moveResult = moveTowards(unit.coords, targetWaypoint, 0.000015); 
                     unit.coords = moveResult.pos;
 
                     if (moveResult.reached) {

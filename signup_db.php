@@ -24,17 +24,15 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         exit();
     } 
     
-    // 2. Handle File Upload (Official ID Picture)
+    // 2. Handle File Uploads
     $upload_dir = 'uploads/';
-    // Create the uploads directory if it doesn't exist
     if (!is_dir($upload_dir)) {
         mkdir($upload_dir, 0777, true);
     }
 
+    // A. Handle Official ID Document
     $file_name = $_FILES['id_document']['name'];
     $file_tmp = $_FILES['id_document']['tmp_name'];
-    
-    // Generate a unique name for the file to prevent overwriting
     $unique_file_name = time() . "_" . basename($file_name);
     $target_file = $upload_dir . $unique_file_name;
 
@@ -42,6 +40,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $_SESSION['status_msg'] = "<div class='alert error'><i class='fas fa-file-excel'></i> Failed to upload Official ID document.</div>";
         header("Location: signup.php");
         exit();
+    }
+
+    // B. Handle Agency Logo Upload
+    $logo_path = NULL;
+    if (isset($_FILES['agency_logo']) && $_FILES['agency_logo']['error'] == 0) {
+        $logo_name = time() . "_logo_" . basename($_FILES['agency_logo']['name']);
+        $logo_target = $upload_dir . $logo_name;
+        if (move_uploaded_file($_FILES['agency_logo']['tmp_name'], $logo_target)) {
+            $logo_path = $logo_target;
+        }
     }
 
     // 3. Connect to Database
@@ -71,11 +79,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         // Securely hash the password
         $hashed_password = password_hash($password, PASSWORD_DEFAULT);
         
-        // 5. Insert new user WITH the new fields
-        $stmt = $mysqli->prepare("INSERT INTO Users (agency_name, admin_name, service_type, email, password_hash, fleet_size, official_id, id_document_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+        // 5. Insert new user WITH the new logo field
+        $stmt = $mysqli->prepare("INSERT INTO Users (agency_name, admin_name, service_type, email, password_hash, fleet_size, official_id, id_document_path, agency_logo_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
         
         if ($stmt) {
-            $stmt->bind_param("ssssssss", $agency_name, $admin_name, $service_type, $email, $hashed_password, $fleet_size, $official_id, $target_file);
+            $stmt->bind_param("sssssssss", $agency_name, $admin_name, $service_type, $email, $hashed_password, $fleet_size, $official_id, $target_file, $logo_path);
             if ($stmt->execute()) {
                 $_SESSION['status_msg'] = "<div class='alert success'><i class='fas fa-check-circle'></i> <strong>Node Registered Successfully.</strong> You can now proceed to login.</div>";
             } else {

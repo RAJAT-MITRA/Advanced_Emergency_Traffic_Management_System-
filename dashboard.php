@@ -107,9 +107,9 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
         .logout-btn:hover:not(.active) { background: rgba(239, 68, 68, 0.1); color: var(--neon-red); border-left: 3px solid var(--neon-red); }
 
         .main-content { flex: 1; display: flex; flex-direction: column; overflow-y: auto; position: relative; }
-        .top-header { height: 80px; padding: 0 40px; display: flex; justify-content: space-between; align-items: center; background: rgba(11, 19, 32, 0.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 50; border-bottom: 1px solid rgba(255,255,255,0.05); }
-        .search-bar { background: rgba(0,0,0,0.2); padding: 10px 20px; border-radius: 50px; border: 1px solid var(--border-color); font-size: 14px; display: flex; align-items: center; width: 350px; transition: 0.3s; }
-        .search-bar:hover, .search-bar:focus-within { border-color: var(--success-green); box-shadow: 0 0 10px rgba(16, 185, 129, 0.1); }
+        
+        /* FIXED: Increased height, padding, and pushed content to the right */
+        .top-header { height: 100px; padding: 0 50px; display: flex; justify-content: flex-end; align-items: center; background: rgba(11, 19, 32, 0.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 50; border-bottom: 1px solid rgba(255,255,255,0.05); }
         
         .org-profile { display: flex; align-items: center; gap: 15px; }
         .org-avatar { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; color: #fff; background: var(--agency-color); object-fit: cover; }
@@ -192,6 +192,7 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
         <a href="dashboard.php" class="brand"><i class="logo"><img src="images/Aetms.png" alt="AETMS Logo" style="height: 45px; width: auto; object-fit: contain;"></i> AETMS</a>
         <ul class="nav-menu">
             <li class="nav-item"><a href="dashboard.php" class="nav-link active"><i class="fas fa-border-all"></i> Command Center</a></li>
+            <li class="nav-item"><a href="dispatch.php" class="nav-link"><i class="fas fa-headset"></i> Dispatch Console</a></li>
             <li class="nav-item"><a href="fleet_management.php" class="nav-link"><i class="fas <?php echo $ui_icon_fleet; ?>"></i> Fleet Management</a></li>
             <li class="nav-item"><a href="live_tracking.php" class="nav-link"><i class="fas fa-map-location-dot"></i> Live Tracking</a></li>
             <li class="nav-item"><a href="analytics.php" class="nav-link"><i class="fas fa-chart-line"></i> Analytics & Logs</a></li>
@@ -202,11 +203,6 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
 
     <main class="main-content">
         <header class="top-header">
-            <div class="search-bar">
-                <i class="fas fa-search" style="margin-right: 10px; color: var(--text-muted);"></i> 
-                <input type="text" placeholder="Search node ID, personnel, or intersection..." style="background: transparent; border: none; outline: none; color: #fff; width: 100%;">
-            </div>
-            
             <div class="org-profile">
                 <div class="org-info" style="text-align: right;"><h4 style="color: #fff;"><?php echo htmlspecialchars($agency_name); ?></h4><span style="color: <?php echo $ui_color; ?>;"><?php echo htmlspecialchars($service_type); ?></span></div>
                 <?php if ($has_custom_logo): ?>
@@ -215,7 +211,6 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
                     <div class="org-avatar" style="text-transform: uppercase;"><?php echo htmlspecialchars($ui_avatar_text); ?></div>
                 <?php endif; ?>
             </div>
-            
         </header>
 
         <div class="dashboard-container">
@@ -357,7 +352,7 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
                         </div>
                     </div>
 
-                    <div class="panel" style="width: 100%; overflow: hidden;">
+                    <div class="panel" style="width: 1550px; overflow: hidden;">
                         <div class="panel-title">Latest Incoming Dispatches </div>
                         <div class="call-logs-wrapper" id="callLogsWrapper">
                             <div class="caller-log">
@@ -419,15 +414,6 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
                     </div>
                 </div>
             </div>
-
-            <footer class="dashboard-footer">
-                <div class="footer-brand">
-                    <i class="fas <?php echo $ui_icon_main; ?>" style="color: <?php echo $ui_color; ?>;"></i> AETMS
-                </div>
-                <div class="footer-subtitle">Advance Emergency Traffic Management System.</div>
-                <div class="footer-copy">&copy; 2026 All Rights Reserved.</div>
-            </footer>
-        </div>
     </main>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

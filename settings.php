@@ -9,13 +9,13 @@ session_start();
 if (!isset($_SESSION['user_id'])) { header("Location: gateway.php"); exit(); }
 
 // ---------------------------------------------------------
-// RESTORED: CLEAR CACHE LOGIC
+// CLEAR CACHE LOGIC
 // ---------------------------------------------------------
 if (isset($_GET['action']) && $_GET['action'] === 'clear_cache') {
-    // Save login state before wiping
     $saved_user = $_SESSION['user_id'];
     $saved_agency = $_SESSION['agency_name'] ?? 'Unknown Agency';
     $saved_service = $_SESSION['service_type'] ?? 'Emergency Medical Services (EMS)';
+    $saved_logo = $_SESSION['agency_logo'] ?? null;
 
     // Nuke the session
     session_unset(); 
@@ -24,6 +24,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'clear_cache') {
     $_SESSION['user_id'] = $saved_user;
     $_SESSION['agency_name'] = $saved_agency;
     $_SESSION['service_type'] = $saved_service;
+    if ($saved_logo) $_SESSION['agency_logo'] = $saved_logo;
     
     $_SESSION['flash_msg'] = "System Cache Cleared. History Reset to Default.";
     header("Location: settings.php");
@@ -31,7 +32,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'clear_cache') {
 }
 
 // ---------------------------------------------------------
-// IMAGE FOLDER LOGIC (Prevents Broken Avatars)
+// IMAGE FOLDER LOGIC & DATABASE PERSISTENCE
 // ---------------------------------------------------------
 $upload_dir = 'uploads/';
 if (!is_dir($upload_dir)) { mkdir($upload_dir, 0755, true); }
@@ -39,6 +40,8 @@ if (!is_dir($upload_dir)) { mkdir($upload_dir, 0755, true); }
 // Handle Form Submissions & Updates
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['action'])) {
+        
+        // 1. UPDATE PROFILE & LOGO
         if ($_POST['action'] === 'update_profile') {
             if (!empty($_POST['agency_name'])) $_SESSION['agency_name'] = htmlspecialchars($_POST['agency_name']);
             $_SESSION['admin_email'] = htmlspecialchars($_POST['admin_email'] ?? '');
@@ -46,15 +49,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['hq_address'] = htmlspecialchars($_POST['hq_address'] ?? '');
 
             // Handle Profile/Logo Upload safely to a folder
+            $new_logo_path = $_SESSION['agency_logo'] ?? null; // Keep old logo if no new one is uploaded
+            
             if (isset($_FILES['org_logo']) && $_FILES['org_logo']['error'] == 0) {
                 $filename = 'saved_logo_' . time() . '.' . pathinfo($_FILES['org_logo']['name'], PATHINFO_EXTENSION);
                 $target_path = $upload_dir . $filename;
+                
                 if (move_uploaded_file($_FILES['org_logo']['tmp_name'], $target_path)) {
-                    $_SESSION['agency_logo'] = $target_path;
+                    $new_logo_path = $target_path;
+                    $_SESSION['agency_logo'] = $target_path; // Update Session
                 }
             }
-            $_SESSION['flash_msg'] = "Organization Profile updated successfully.";
+
+            // === PERMANENT DATABASE SAVE ===
+            $mysqli = new mysqli("localhost", "root", "", "aenamts");
+            if (!$mysqli->connect_error && isset($_SESSION['user_id'])) {
+                $stmt = $mysqli->prepare("UPDATE Users SET agency_name = ?, agency_logo_path = ? WHERE id = ?");
+                if ($stmt) {
+                    $stmt->bind_param("ssi", $_SESSION['agency_name'], $new_logo_path, $_SESSION['user_id']);
+                    $stmt->execute();
+                    $stmt->close();
+                }
+            }
+
+            $_SESSION['flash_msg'] = "Organization Profile & Logo saved permanently.";
         }
+        
+        // 2. OTHER SETTINGS
         elseif ($_POST['action'] === 'update_security') {
             $_SESSION['flash_msg'] = "Security settings updated successfully.";
         }
@@ -64,6 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         elseif ($_POST['action'] === 'update_api') {
             $_SESSION['flash_msg'] = "API Integrations synchronized.";
         }
+        
         header("Location: settings.php");
         exit();
     }
@@ -99,7 +121,7 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
 
 // Determine Avatar Display
 $ui_avatar_text = substr($agency_name, 0, 2);
-$has_custom_logo = isset($_SESSION['agency_logo']);
+$has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['agency_logo']);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -144,7 +166,6 @@ $has_custom_logo = isset($_SESSION['agency_logo']);
                 radial-gradient(circle at 85% 30%, rgba(239, 68, 68, 0.03), transparent 30%);
         }
 
-        /* SIDEBAR */
         .sidebar { width: 280px; background-color: var(--bg-surface); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 24px; z-index: 10; }
         .brand { font-size: 24px; font-weight: 700; display: flex; align-items: center; gap: 12px; color: var(--text-main); margin-bottom: 40px; text-decoration: none; }
         .nav-menu { list-style: none; flex: 1; }
@@ -155,17 +176,14 @@ $has_custom_logo = isset($_SESSION['agency_logo']);
         .logout-btn { color: var(--neon-red); background: rgba(239, 68, 68, 0.05); }
         .logout-btn:hover { background: rgba(239, 68, 68, 0.1); color: var(--neon-red); border-left: 3px solid var(--neon-red); }
 
-        /* HEADER */
         .main-content { flex: 1; display: flex; flex-direction: column; overflow-y: auto; position: relative; }
         .top-header { height: 80px; padding: 0 40px; display: flex; justify-content: space-between; align-items: center; background: rgba(11, 19, 32, 0.8); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,0.05); position: sticky; top: 0; z-index: 50; }
         .org-profile { display: flex; align-items: center; gap: 15px; }
         .org-avatar { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; color: #fff; background: var(--agency-color); object-fit: cover; }
 
-        /* ALERT MESSAGE */
         .flash-alert { background: rgba(16, 185, 129, 0.15); border: 1px solid var(--success-green); color: var(--success-green); padding: 12px 20px; border-radius: 8px; margin: 20px 40px 0 40px; display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 14px; animation: fadeOut 5s forwards; }
         @keyframes fadeOut { 0% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; display: none; } }
 
-        /* LAYOUT & PANELS */
         .dashboard-container { padding: 30px 40px; display: flex; flex-direction: column; gap: 24px; }
         .section-header h2 { font-size: 28px; font-weight: 600; margin-bottom: 5px; }
         .section-header p { color: var(--text-muted); font-size: 14px; }
@@ -174,7 +192,6 @@ $has_custom_logo = isset($_SESSION['agency_logo']);
         .panel { background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 16px; padding: 24px; backdrop-filter: blur(10px); }
         .panel-title { font-size: 16px; font-weight: 600; text-transform: uppercase; color: #fff; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;}
 
-        /* FORMS */
         .form-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px; }
         .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
         .form-label { font-size: 12px; color: var(--text-muted); font-weight: 500; text-transform: uppercase; }
@@ -182,10 +199,9 @@ $has_custom_logo = isset($_SESSION['agency_logo']);
         .form-control:focus { border-color: var(--agency-color); box-shadow: 0 0 0 3px rgba(<?php echo hexdec(substr($ui_hex, 1, 2)); ?>, <?php echo hexdec(substr($ui_hex, 3, 2)); ?>, <?php echo hexdec(substr($ui_hex, 5, 2)); ?>, 0.1); }
         .form-control:disabled, .form-control[readonly] { background: rgba(255,255,255,0.02); color: var(--text-muted); cursor: not-allowed; }
 
-        .btn-submit { background: var(--agency-color); color: #fff; border: none; padding: 12px 20px; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; transition: 0.3s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+        .btn-submit { background: var(--agency-color); color: #fff; border: none; padding: 12px 20px; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; transition: 0.3s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none;}
         .btn-submit:hover { filter: brightness(1.2); transform: translateY(-2px); }
 
-        /* PROFILE IMAGE UPLOADER */
         .profile-upload-wrapper { display: flex; align-items: center; gap: 20px; margin-bottom: 20px; }
         .profile-img-preview { width: 80px; height: 80px; border-radius: 50%; background: var(--agency-color); display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: bold; color: #fff; border: 2px solid var(--border-color); object-fit: cover; position: relative; overflow: hidden; }
         .upload-btn-wrapper { position: relative; overflow: hidden; display: inline-block; cursor: pointer; }
@@ -193,7 +209,6 @@ $has_custom_logo = isset($_SESSION['agency_logo']);
         .upload-btn-ui { background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: var(--text-main); padding: 8px 16px; border-radius: 6px; font-size: 13px; font-weight: 500; transition: 0.3s; }
         .upload-btn-wrapper:hover .upload-btn-ui { background: rgba(255,255,255,0.1); border-color: var(--agency-color); }
 
-        /* TOGGLE SWITCHES */
         .switch-group { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
         .switch-label { font-size: 14px; color: var(--text-main); display: flex; flex-direction: column; }
         .switch-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
@@ -205,7 +220,6 @@ $has_custom_logo = isset($_SESSION['agency_logo']);
         input:checked + .slider { background-color: var(--success-green); }
         input:checked + .slider:before { transform: translateX(20px); background-color: #fff; }
 
-        /* MAINTENANCE PANEL */
         .maintenance-box { background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); padding: 20px; border-radius: 12px; margin-top: 15px; }
 
     </style>
@@ -213,9 +227,10 @@ $has_custom_logo = isset($_SESSION['agency_logo']);
 <body>
 
     <aside class="sidebar">
-        <a href="dashboard.php" class="brand"><i class="logo"><img src="images/Aetms.png" alt="AETMS Logo" style="height: 45px; width: auto; object-fit: contain;"style="color: <?php echo $ui_color; ?>;"></i> AETMS</a>
+        <a href="dashboard.php" class="brand"><i class="logo"><img src="images/Aetms.png" alt="AETMS Logo" style="height: 45px; width: auto; object-fit: contain;"></i> AETMS</a>
         <ul class="nav-menu">
             <li class="nav-item"><a href="dashboard.php" class="nav-link"><i class="fas fa-border-all"></i> Command Center</a></li>
+            <li class="nav-item"><a href="dispatch.php" class="nav-link"><i class="fas fa-headset"></i> Dispatch Console</a></li>
             <li class="nav-item"><a href="fleet_management.php" class="nav-link"><i class="fas <?php echo $ui_icon_fleet; ?>"></i> Fleet Management</a></li>
             <li class="nav-item"><a href="live_tracking.php" class="nav-link"><i class="fas fa-map-location-dot"></i> Live Tracking</a></li>
             <li class="nav-item"><a href="analytics.php" class="nav-link"><i class="fas fa-chart-line"></i> Analytics & Logs</a></li>

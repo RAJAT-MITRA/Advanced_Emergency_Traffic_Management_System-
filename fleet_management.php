@@ -13,6 +13,7 @@ if (!isset($_SESSION['user_id'])) {
 
 $agency_name = $_SESSION['agency_name'] ?? 'Unknown Agency';
 $service_type = $_SESSION['service_type'] ?? 'Emergency Medical Services (EMS)';
+$user_id = $_SESSION['user_id'];
 
 // DYNAMIC THEME LOGIC
 if (strpos($service_type, 'Law Enforcement') !== false) {
@@ -33,109 +34,153 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
 }
 
 // ---------------------------------------------------------
-// INITIALIZE MOCK DATABASE (PHP SESSIONS)
+// CONNECT TO MYSQL DATABASE
 // ---------------------------------------------------------
-if (!isset($_SESSION['personnel_list'])) {
-    $_SESSION['personnel_list'] = [
-        ['id' => 'p_1', 'name' => 'Arindam Ghosh', 'phone' => '+91 98765 43210', 'rfid' => 'KLY-8472', 'blood' => 'O+', 'unit' => 'UNIT-04', 'status' => 'On Duty', 'efficiency' => 92, 'img' => 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=100&q=80'],
-        ['id' => 'p_2', 'name' => 'Sneha Das', 'phone' => '+91 87654 32109', 'rfid' => 'KLY-9912', 'blood' => 'B+', 'unit' => 'UNIT-09', 'status' => 'On Duty', 'efficiency' => 88, 'img' => 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80'],
-        ['id' => 'p_3', 'name' => 'Rohan Chatterjee', 'phone' => '+91 76543 21098', 'rfid' => 'KLY-1104', 'blood' => 'A-', 'unit' => 'HQ Pool', 'status' => 'Off Duty', 'efficiency' => 96, 'img' => 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80']
-    ];
-}
+$mysqli = new mysqli("localhost", "root", "", "aenamts");
 
-if (!isset($_SESSION['vehicle_list'])) {
-    $_SESSION['vehicle_list'] = [
-        ['id' => 'v_1', 'callsign' => 'UNIT-04', 'type' => 'Interceptor SUV', 'reg' => 'WB 89 AB 1234', 'make' => 'Mahindra Scorpio', 'status' => 'Deployed'],
-        ['id' => 'v_2', 'callsign' => 'UNIT-09', 'type' => 'Patrol Sedan', 'reg' => 'WB 89 CD 5678', 'make' => 'Tata Nexon', 'status' => 'Deployed'],
-        ['id' => 'v_3', 'callsign' => 'UNIT-12', 'type' => 'Heavy Rescue', 'reg' => 'WB 89 EF 9012', 'make' => 'Ashok Leyland', 'status' => 'Maintenance']
-    ];
-}
-
-// Session Repair
-if (isset($_SESSION['personnel_list'])) {
-    foreach ($_SESSION['personnel_list'] as &$p) {
-        if (!isset($p['id'])) $p['id'] = uniqid('p_');
-        if (!isset($p['efficiency'])) $p['efficiency'] = rand(75, 99); 
-    }
-    unset($p);
-}
-if (isset($_SESSION['vehicle_list'])) {
-    foreach ($_SESSION['vehicle_list'] as &$v) {
-        if (!isset($v['id'])) $v['id'] = uniqid('v_');
-    }
-    unset($v);
+if ($mysqli->connect_error) {
+    die("Database connection failed: " . $mysqli->connect_error);
 }
 
 // ---------------------------------------------------------
+// AUTO-SEED DUMMY DATA IF DATABASE IS EMPTY
+// ---------------------------------------------------------
+// 1. Check & Seed Personnel
+$check_p = $mysqli->query("SELECT COUNT(*) as count FROM Personnel WHERE user_id = $user_id");
+$row_p = $check_p->fetch_assoc();
+if ($row_p['count'] == 0) {
+    $dummy_personnel = [
+        ['Arindam Ghosh', '+91 98765 43210', 'KLY-8472', 'O+', 'UNIT-04', 'On Duty', 92, 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=100&q=80'],
+        ['Sneha Das', '+91 87654 32109', 'KLY-9912', 'B+', 'UNIT-09', 'On Duty', 88, 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80'],
+        ['Rohan Chatterjee', '+91 76543 21098', 'KLY-1104', 'A-', 'HQ Pool', 'Off Duty', 96, 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80']
+    ];
+    $stmt_p = $mysqli->prepare("INSERT INTO Personnel (user_id, name, phone, rfid, blood, unit, status, efficiency, img) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    foreach ($dummy_personnel as $dp) {
+        $stmt_p->bind_param("issssssis", $user_id, $dp[0], $dp[1], $dp[2], $dp[3], $dp[4], $dp[5], $dp[6], $dp[7]);
+        $stmt_p->execute();
+    }
+    $stmt_p->close();
+}
+
+// 2. Check & Seed Vehicles
+$check_v = $mysqli->query("SELECT COUNT(*) as count FROM Vehicles WHERE user_id = $user_id");
+$row_v = $check_v->fetch_assoc();
+if ($row_v['count'] == 0) {
+    $dummy_vehicles = [
+        ['UNIT-04', 'Interceptor SUV', 'WB 89 AB 1234', 'Mahindra Scorpio', 'Deployed'],
+        ['UNIT-09', 'Patrol Sedan', 'WB 89 CD 5678', 'Tata Nexon', 'Deployed'],
+        ['UNIT-12', 'Heavy Rescue', 'WB 89 EF 9012', 'Ashok Leyland', 'Maintenance']
+    ];
+    $stmt_v = $mysqli->prepare("INSERT INTO Vehicles (user_id, callsign, type, reg, make, status) VALUES (?, ?, ?, ?, ?, ?)");
+    foreach ($dummy_vehicles as $dv) {
+        $stmt_v->bind_param("isssss", $user_id, $dv[0], $dv[1], $dv[2], $dv[3], $dv[4]);
+        $stmt_v->execute();
+    }
+    $stmt_v->close();
+}
+
+// ---------------------------------------------------------
+// Handle Form Submissions & Deletions
+// ---------------------------------------------------------
+if (isset($_GET['action']) && isset($_GET['id'])) {
+    $del_id = intval($_GET['id']);
+    if ($_GET['action'] === 'delete_person') {
+        $mysqli->query("DELETE FROM Personnel WHERE id = $del_id AND user_id = $user_id");
+        header("Location: fleet_management.php"); exit();
+    }
+    if ($_GET['action'] === 'delete_vehicle') {
+        $mysqli->query("DELETE FROM Vehicles WHERE id = $del_id AND user_id = $user_id");
+        header("Location: fleet_management.php"); exit();
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Save New Personnel
+    if (isset($_POST['action']) && $_POST['action'] === 'register_personnel') {
+        $name = htmlspecialchars($_POST['p_name']);
+        $phone = htmlspecialchars($_POST['p_phone']);
+        $rfid = htmlspecialchars($_POST['p_rfid']);
+        $blood = htmlspecialchars($_POST['p_blood']);
+        $unit = 'Unassigned';
+        $status = 'Available';
+        $efficiency = rand(80, 100); 
+        
+        $img_src = 'https://ui-avatars.com/api/?name=' . urlencode($name) . '&background=random&color=fff';
+        
+        if (isset($_FILES['p_photo']) && $_FILES['p_photo']['error'] == 0) {
+            $upload_dir = 'uploads/';
+            if (!is_dir($upload_dir)) mkdir($upload_dir, 0755, true);
+            $filename = 'p_' . time() . '_' . basename($_FILES['p_photo']['name']);
+            if (move_uploaded_file($_FILES['p_photo']['tmp_name'], $upload_dir . $filename)) {
+                $img_src = $upload_dir . $filename;
+            }
+        }
+
+        $stmt = $mysqli->prepare("INSERT INTO Personnel (user_id, name, phone, rfid, blood, unit, status, efficiency, img) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param("issssssis", $user_id, $name, $phone, $rfid, $blood, $unit, $status, $efficiency, $img_src);
+        $stmt->execute();
+        $stmt->close();
+
+        header("Location: fleet_management.php");
+        exit();
+    }
+
+    // Save New Vehicle
+    if (isset($_POST['action']) && $_POST['action'] === 'register_vehicle') {
+        $callsign = htmlspecialchars($_POST['v_callsign']);
+        $type = htmlspecialchars($_POST['v_type']);
+        $reg = htmlspecialchars($_POST['v_reg']);
+        $make = htmlspecialchars($_POST['v_make']);
+        $status = 'Available';
+
+        $stmt = $mysqli->prepare("INSERT INTO Vehicles (user_id, callsign, type, reg, make, status) VALUES (?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param("isssss", $user_id, $callsign, $type, $reg, $make, $status);
+        $stmt->execute();
+        $stmt->close();
+
+        header("Location: fleet_management.php");
+        exit();
+    }
+}
+
+// ---------------------------------------------------------
+// FETCH DATA FROM DATABASE
+// ---------------------------------------------------------
+$personnel_list = [];
+$res = $mysqli->query("SELECT * FROM Personnel WHERE user_id = $user_id ORDER BY id DESC");
+if ($res) {
+    while ($row = $res->fetch_assoc()) {
+        $personnel_list[] = $row;
+    }
+}
+
+$vehicle_list = [];
+$res = $mysqli->query("SELECT * FROM Vehicles WHERE user_id = $user_id ORDER BY id DESC");
+if ($res) {
+    while ($row = $res->fetch_assoc()) {
+        $vehicle_list[] = $row;
+    }
+}
+
 // DATA AGGREGATION FOR CHARTS
-// ---------------------------------------------------------
 $personnel_names = [];
 $personnel_efficiency = [];
 $display_count = 0;
-foreach($_SESSION['personnel_list'] as $p) {
+foreach($personnel_list as $p) {
     if ($display_count >= 6) break;
     $first_name = explode(' ', trim($p['name']))[0]; 
     $personnel_names[] = $first_name;
     $personnel_efficiency[] = $p['efficiency'];
     $display_count++;
 }
+if(empty($personnel_names)) { $personnel_names = ['No Data']; $personnel_efficiency = [0]; }
 
 $fleet_type_counts = [];
-foreach($_SESSION['vehicle_list'] as $v) {
+foreach($vehicle_list as $v) {
     $type = $v['type'] ?? 'Unknown';
     $fleet_type_counts[$type] = ($fleet_type_counts[$type] ?? 0) + 1;
 }
-
-// Handle Form Submissions & Deletions
-if (isset($_GET['action']) && isset($_GET['id'])) {
-    if ($_GET['action'] === 'delete_person') {
-        $_SESSION['personnel_list'] = array_filter($_SESSION['personnel_list'], function($p) { return $p['id'] !== $_GET['id']; });
-        header("Location: fleet_management.php"); exit();
-    }
-    if ($_GET['action'] === 'delete_vehicle') {
-        $_SESSION['vehicle_list'] = array_filter($_SESSION['vehicle_list'], function($v) { return $v['id'] !== $_GET['id']; });
-        header("Location: fleet_management.php"); exit();
-    }
-}
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (isset($_POST['action']) && $_POST['action'] === 'register_personnel') {
-        $img_src = 'https://ui-avatars.com/api/?name=' . urlencode($_POST['p_name']) . '&background=random&color=fff';
-        if (isset($_FILES['p_photo']) && $_FILES['p_photo']['error'] == 0) {
-            $data = file_get_contents($_FILES['p_photo']['tmp_name']);
-            $img_src = 'data:' . $_FILES['p_photo']['type'] . ';base64,' . base64_encode($data);
-        }
-
-        $new_person = [
-            'id' => uniqid('p_'),
-            'name' => htmlspecialchars($_POST['p_name']),
-            'phone' => htmlspecialchars($_POST['p_phone']),
-            'rfid' => htmlspecialchars($_POST['p_rfid']),
-            'blood' => htmlspecialchars($_POST['p_blood']),
-            'unit' => 'Unassigned',
-            'status' => 'Available',
-            'efficiency' => rand(80, 100), 
-            'img' => $img_src
-        ];
-        array_unshift($_SESSION['personnel_list'], $new_person); 
-        header("Location: fleet_management.php");
-        exit();
-    }
-
-    if (isset($_POST['action']) && $_POST['action'] === 'register_vehicle') {
-        $new_vehicle = [
-            'id' => uniqid('v_'),
-            'callsign' => htmlspecialchars($_POST['v_callsign']),
-            'type' => htmlspecialchars($_POST['v_type']),
-            'reg' => htmlspecialchars($_POST['v_reg']),
-            'make' => htmlspecialchars($_POST['v_make']),
-            'status' => 'Available'
-        ];
-        array_unshift($_SESSION['vehicle_list'], $new_vehicle); 
-        header("Location: fleet_management.php");
-        exit();
-    }
-}
+if(empty($fleet_type_counts)) { $fleet_type_counts['No Data'] = 1; }
 
 // LOGO LOGIC
 $ui_avatar_text = substr($agency_name, 0, 2);
@@ -196,7 +241,7 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
         .logout-btn:hover { background: rgba(239, 68, 68, 0.1); color: var(--neon-red); border-left: 3px solid var(--neon-red); }
 
         .main-content { flex: 1; display: flex; flex-direction: column; overflow-y: auto; }
-        .top-header { height: 80px; padding: 0 40px; display: flex; justify-content: space-between; align-items: center; background: rgba(11, 19, 32, 0.8); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,0.05); position: sticky; top: 0; z-index: 50; }
+        .top-header { height: 100px; padding: 0 50px; display: flex; justify-content: flex-end; align-items: center; background: rgba(11, 19, 32, 0.8); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,0.05); position: sticky; top: 0; z-index: 50; }
         .org-profile { display: flex; align-items: center; gap: 15px; }
         .org-avatar { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; color: #fff; background: var(--agency-color); object-fit: cover;}
 
@@ -252,6 +297,7 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
         <a href="dashboard.php" class="brand"><i class="logo"><img src="images/Aetms.png" alt="AETMS Logo" style="height: 45px; width: auto; object-fit: contain;"></i> AETMS</a>
         <ul class="nav-menu">
             <li class="nav-item"><a href="dashboard.php" class="nav-link"><i class="fas fa-border-all"></i> Command Center</a></li>
+            <li class="nav-item"><a href="dispatch.php" class="nav-link"><i class="fas fa-headset"></i> Dispatch Console</a></li>
             <li class="nav-item"><a href="fleet_management.php" class="nav-link active"><i class="fas <?php echo $ui_icon_fleet; ?>"></i> Fleet Management</a></li>
             <li class="nav-item"><a href="live_tracking.php" class="nav-link"><i class="fas fa-map-location-dot"></i> Live Tracking</a></li>
             <li class="nav-item"><a href="analytics.php" class="nav-link"><i class="fas fa-chart-line"></i> Analytics & Logs</a></li>
@@ -262,8 +308,6 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
 
     <main class="main-content">
         <header class="top-header">
-            <div></div>
-            
             <div class="org-profile">
                 <div class="org-info" style="text-align: right;"><h4 style="color: #fff;"><?php echo htmlspecialchars($agency_name); ?></h4><span style="color: <?php echo $ui_color; ?>;"><?php echo htmlspecialchars($service_type); ?></span></div>
                 <?php if ($has_custom_logo): ?>
@@ -272,7 +316,6 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
                     <div class="org-avatar" style="text-transform: uppercase;"><?php echo htmlspecialchars($ui_avatar_text); ?></div>
                 <?php endif; ?>
             </div>
-
         </header>
 
         <div class="dashboard-container">
@@ -305,7 +348,7 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
                 
                 <div class="panel" style="height: 100%;">
                     <div class="panel-title">Active Roster 
-                        <span class="badge badge-active" style="font-size: 12px; padding: 6px 12px;"><?php echo count($_SESSION['personnel_list']); ?> Total</span>
+                        <span class="badge badge-active" style="font-size: 12px; padding: 6px 12px;"><?php echo count($personnel_list); ?> Total</span>
                     </div>
                     
                     <div style="overflow-x: auto;">
@@ -321,7 +364,11 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach($_SESSION['personnel_list'] as $person): ?>
+                                <?php if(empty($personnel_list)): ?>
+                                    <tr><td colspan="6" style="text-align:center; padding: 20px; color: var(--text-muted);">No personnel registered yet. Use the form to add your first officer.</td></tr>
+                                <?php endif; ?>
+                                
+                                <?php foreach($personnel_list as $person): ?>
                                 <tr>
                                     <td>
                                         <div class="avatar-group">
@@ -351,7 +398,7 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
                                         <?php endif; ?>
                                     </td>
                                     <td style="text-align: center;">
-                                        <a href="?action=delete_person&id=<?php echo htmlspecialchars($person['id'] ?? ''); ?>" class="btn-remove" title="Remove Personnel" onclick="return confirm('Are you sure you want to remove <?php echo htmlspecialchars($person['name']); ?>?');">
+                                        <a href="?action=delete_person&id=<?php echo htmlspecialchars($person['id']); ?>" class="btn-remove" title="Remove Personnel" onclick="return confirm('Are you sure you want to remove <?php echo htmlspecialchars($person['name']); ?>?');">
                                             <i class="fas fa-trash-alt"></i>
                                         </a>
                                     </td>
@@ -441,7 +488,7 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
                 
                 <div class="panel" style="height: 100%;">
                     <div class="panel-title">Registered Fleet Vehicles
-                        <span class="badge" style="background: rgba(14, 165, 233, 0.15); color: var(--neon-blue); font-size: 12px; padding: 6px 12px;"><i class="fas <?php echo $ui_icon_fleet; ?>"></i> <?php echo count($_SESSION['vehicle_list']); ?> Units</span>
+                        <span class="badge" style="background: rgba(14, 165, 233, 0.15); color: var(--neon-blue); font-size: 12px; padding: 6px 12px;"><i class="fas <?php echo $ui_icon_fleet; ?>"></i> <?php echo count($vehicle_list); ?> Units</span>
                     </div>
                     
                     <div style="overflow-x: auto;">
@@ -456,7 +503,11 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach($_SESSION['vehicle_list'] as $vehicle): ?>
+                                <?php if(empty($vehicle_list)): ?>
+                                    <tr><td colspan="5" style="text-align:center; padding: 20px; color: var(--text-muted);">No vehicles registered yet. Add your first fleet unit.</td></tr>
+                                <?php endif; ?>
+
+                                <?php foreach($vehicle_list as $vehicle): ?>
                                 <tr>
                                     <td>
                                         <div style="color: #fff; font-weight: 500;"><i class="fas <?php echo $ui_icon_fleet; ?>" style="color: <?php echo $ui_color; ?>; margin-right: 5px;"></i> <?php echo htmlspecialchars($vehicle['callsign']); ?></div>
@@ -474,7 +525,7 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
                                         <?php endif; ?>
                                     </td>
                                     <td style="text-align: center;">
-                                        <a href="?action=delete_vehicle&id=<?php echo htmlspecialchars($vehicle['id'] ?? ''); ?>" class="btn-remove" title="Remove Vehicle" onclick="return confirm('Are you sure you want to remove <?php echo htmlspecialchars($vehicle['callsign']); ?>?');">
+                                        <a href="?action=delete_vehicle&id=<?php echo htmlspecialchars($vehicle['id']); ?>" class="btn-remove" title="Remove Vehicle" onclick="return confirm('Are you sure you want to remove <?php echo htmlspecialchars($vehicle['callsign']); ?>?');">
                                             <i class="fas fa-trash-alt"></i>
                                         </a>
                                     </td>

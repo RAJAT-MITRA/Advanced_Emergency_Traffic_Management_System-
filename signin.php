@@ -9,22 +9,27 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $mysqli = new mysqli("localhost", "root", "", "aenamts");
     
     if (!$mysqli->connect_error) {
-        // UPDATED: Now selecting service_type as well
-        $stmt = $mysqli->prepare("SELECT id, agency_name, service_type, password_hash FROM Users WHERE email = ?");
+        // UPDATED: Now selecting service_type AND agency_logo_path
+        $stmt = $mysqli->prepare("SELECT id, agency_name, service_type, agency_logo_path, password_hash FROM Users WHERE email = ?");
         $stmt->bind_param("s", $email);
         $stmt->execute();
         $stmt->store_result();
         
         if ($stmt->num_rows > 0) {
-            // UPDATED: Binding the new variable
-            $stmt->bind_result($id, $agency_name, $service_type, $password_hash);
+            // UPDATED: Binding the new logo variable
+            $stmt->bind_result($id, $agency_name, $service_type, $agency_logo_path, $password_hash);
             $stmt->fetch();
             
             if (password_verify($password, $password_hash)) {
-                // UPDATED: Storing all necessary data in the session
+                // Storing all necessary data in the session
                 $_SESSION['user_id'] = $id;
                 $_SESSION['agency_name'] = $agency_name;
-                $_SESSION['service_type'] = $service_type; // Crucial for the dynamic dashboard
+                $_SESSION['service_type'] = $service_type;
+                
+                // Restore the logo from the database into the session!
+                if (!empty($agency_logo_path)) {
+                    $_SESSION['agency_logo'] = $agency_logo_path;
+                }
                 
                 header("Location: dashboard.php");
                 exit();

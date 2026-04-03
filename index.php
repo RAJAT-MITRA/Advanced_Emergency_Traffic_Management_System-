@@ -204,7 +204,7 @@
                 
                 <div class="glass-card team-card reveal reveal-delay-2">
                     <div class="team-img-wrapper">
-                        <img src="images\Sagar.jpeg" alt="Sagar Shaw" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=Sagar+Shaw&background=0b1320&color=ef4444&rounded=true';">
+                        <img src="images/Beta.jpeg" alt="Sagar Shaw" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=Sagar+Shaw&background=0b1320&color=ef4444&rounded=true';">
                     </div>
                     <h3>Sagar Shaw</h3>
                     <p class="text-red">Routing Algorithms</p>
@@ -231,7 +231,7 @@
 
     <footer class="landing-footer">
         <div class="logo">
-            <img src="images/Aetms.png" alt="AETMS Logo" style="height: 50px; width: auto; object-fit: contain;"> 
+            <img src="images/Aetms.png" alt="AETMS Logo" style="height: 40px; width: auto; object-fit: contain;"> 
             AETMS
         </div>
         <div class="landing-footer-subtitle">Advance Emergency Traffic Management System.</div>
