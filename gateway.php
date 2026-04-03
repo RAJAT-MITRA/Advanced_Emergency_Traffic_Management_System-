@@ -54,7 +54,8 @@
 
     <nav class="navbar" style="position: absolute; width: 100%; background: transparent; border: none; box-shadow: none; backdrop-filter: none;">
         <div class="logo">
-            <i class="fas fa-truck-medical logo-icon"></i> AETMS
+            <img src="images/Aetms.png" alt="AETMS Logo" style="height: 45px; width: auto; object-fit: contain;"> 
+            AETMS
         </div>
         <a href="index.php" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Back to Main Site</a>
     </nav>

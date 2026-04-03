@@ -1,5 +1,4 @@
 <?php
-// THE BULLETPROOF FIX: Output Buffering catches all HTML and prevents header errors
 ob_start();
 
 // Prevent caching for instant updates
@@ -23,20 +22,21 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
     $ui_icon_fleet = 'fa-car-side';
     $ui_color = 'var(--neon-blue)';
     $ui_hex = '#0ea5e9';
-    $ui_avatar = substr($agency_name, 0, 2);
 } elseif (strpos($service_type, 'Fire') !== false) {
     $ui_icon_main = 'fa-fire-extinguisher';
     $ui_icon_fleet = 'fa-truck-fast';
     $ui_color = '#f59e0b'; 
     $ui_hex = '#f59e0b';
-    $ui_avatar = substr($agency_name, 0, 2);
 } else {
     $ui_icon_main = 'fa-truck-medical';
     $ui_icon_fleet = 'fa-ambulance';
     $ui_color = 'var(--neon-red)';
     $ui_hex = '#ef4444';
-    $ui_avatar = substr($agency_name, 0, 2);
 }
+
+// LOGO LOGIC
+$ui_avatar_text = substr($agency_name, 0, 2);
+$has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['agency_logo']);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -83,7 +83,6 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
                 radial-gradient(circle at 85% 30%, rgba(239, 68, 68, 0.03), transparent 30%);
         }
 
-        /* SIDEBAR */
         .sidebar { width: 280px; background-color: var(--bg-surface); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 24px; z-index: 10; }
         .brand { font-size: 24px; font-weight: 700; display: flex; align-items: center; gap: 12px; color: var(--text-main); margin-bottom: 40px; text-decoration: none; }
         .nav-menu { list-style: none; flex: 1; }
@@ -94,16 +93,13 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
         .logout-btn { color: var(--neon-red); background: rgba(239, 68, 68, 0.05); }
         .logout-btn:hover { background: rgba(239, 68, 68, 0.1); color: var(--neon-red); border-left: 3px solid var(--neon-red); }
 
-        /* HEADER */
         .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
         .top-header { height: 80px; padding: 0 40px; display: flex; justify-content: space-between; align-items: center; background: rgba(11, 19, 32, 0.8); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,0.05); z-index: 50; }
         .org-profile { display: flex; align-items: center; gap: 15px; }
-        .org-avatar { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; color: #fff; background: var(--agency-color); }
+        .org-avatar { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; color: #fff; background: var(--agency-color); object-fit: cover;}
 
-        /* TRACKING LAYOUT */
         .tracking-container { display: grid; grid-template-columns: minmax(0, 1fr) 400px; height: calc(100vh - 80px); width: 100%; }
 
-        /* MAP AREA */
         .map-wrapper { position: relative; height: 100%; width: 100%; z-index: 1; background: #0f172a; border-right: 1px solid var(--border-color); }
         #liveTrackingMap { height: 100%; width: 100%; z-index: 1; }
         
@@ -114,7 +110,6 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
         .overlay-stat .val { font-size: 18px; font-weight: 700; line-height: 1; color: #fff; }
         .overlay-stat .lbl { font-size: 10px; text-transform: uppercase; color: var(--text-muted); font-weight: 600; margin-top: 4px; letter-spacing: 0.5px; }
 
-        /* SIDEBAR LIST */
         .telemetry-panel { background: var(--bg-surface); height: 100%; display: flex; flex-direction: column; }
         .telemetry-header { padding: 25px; border-bottom: 1px solid var(--border-color); }
         .telemetry-header h3 { font-size: 18px; font-weight: 600; color: #fff; display: flex; justify-content: space-between; align-items: center; }
@@ -138,7 +133,6 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
         .unit-personnel span { font-size: 13px; color: var(--text-muted); }
         .unit-meta { display: flex; justify-content: space-between; font-size: 12px; font-family: monospace; color: var(--text-muted); background: rgba(0,0,0,0.3); padding: 8px 10px; border-radius: 6px; }
         
-        /* MAP MARKERS & TRAFFIC LIGHTS */
         .leaflet-container { background: #03060a !important; font-family: 'Poppins', sans-serif; }
         
         @keyframes pulse-ring {
@@ -188,7 +182,7 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
 <body>
 
     <aside class="sidebar">
-        <a href="dashboard.php" class="brand"><i class="fas <?php echo $ui_icon_main; ?>" style="color: <?php echo $ui_color; ?>;"></i> AETMS</a>
+        <a href="dashboard.php" class="brand"><i class="logo"><img src="images/Aetms.png" alt="AETMS Logo" style="height: 45px; width: auto; object-fit: contain;"></i> AETMS</a>
         <ul class="nav-menu">
             <li class="nav-item"><a href="dashboard.php" class="nav-link"><i class="fas fa-border-all"></i> Command Center</a></li>
             <li class="nav-item"><a href="fleet_management.php" class="nav-link"><i class="fas <?php echo $ui_icon_fleet; ?>"></i> Fleet Management</a></li>
@@ -207,10 +201,16 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
                     State-Wide GPS Uplink Active
                 </span>
             </div>
+            
             <div class="org-profile">
                 <div class="org-info" style="text-align: right;"><h4 style="color: #fff;"><?php echo htmlspecialchars($agency_name); ?></h4><span style="color: <?php echo $ui_color; ?>;"><?php echo htmlspecialchars($service_type); ?></span></div>
-                <div class="org-avatar"><?php echo htmlspecialchars($ui_avatar); ?></div>
+                <?php if ($has_custom_logo): ?>
+                    <img src="<?php echo htmlspecialchars($_SESSION['agency_logo']); ?>" class="org-avatar" alt="Agency Logo">
+                <?php else: ?>
+                    <div class="org-avatar" style="text-transform: uppercase;"><?php echo htmlspecialchars($ui_avatar_text); ?></div>
+                <?php endif; ?>
             </div>
+
         </header>
 
         <div class="tracking-container">
@@ -244,7 +244,6 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
-        // 1. VEHICLE DATA & WAYPOINTS
         const route_unit04 = [[22.9730, 88.4310], [22.9745, 88.4310], [22.9750, 88.4325], [22.9780, 88.4325], [22.9784, 88.4336]];
         const route_unit09 = [[22.9820, 88.4400], [22.9800, 88.4380], [22.9780, 88.4350], [22.9750, 88.4320], [22.9720, 88.4300]];
 
@@ -269,7 +268,6 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
             }
         ];
 
-        // 2. INITIALIZE MAP & DYNAMIC ZOOM FIX
         const darkTilesUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
         var map = L.map('liveTrackingMap', { zoomControl: false }).setView([23.2393, 87.8661], 8); 
         L.tileLayer(darkTilesUrl, { maxZoom: 19 }).addTo(map);
@@ -287,7 +285,6 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
         L.polyline(route_unit04, {color: '<?php echo $ui_hex; ?>', weight: 4, opacity: 0.5, dashArray: '5, 10'}).addTo(map);
         L.polyline(route_unit09, {color: '#ef4444', weight: 4, opacity: 0.5, dashArray: '5, 10'}).addTo(map);
 
-        // 3. WEST BENGAL TRAFFIC LIGHTS
         const trafficLights = [
             { id: 'tl_kly1', coords: [22.9750, 88.4325], name: 'Kalyani: ITI More' },
             { id: 'tl_kly2', coords: [22.9780, 88.4325], name: 'Kalyani: Central Park' },
@@ -327,7 +324,6 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
             });
         }, 3000); 
 
-        // 4. RENDER VEHICLES & SIDEBAR
         const unitMarkers = {};
         const sidebarList = document.getElementById('unitList');
 
@@ -360,7 +356,6 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
             `;
         });
 
-        // 5. REALISTIC MOVEMENT ALONG ROAD WAYPOINTS
         function focusUnit(unitId) {
             let unit = activeUnits.find(u => u.id === unitId);
             if(unit) { map.flyTo(unit.coords, 17, { animate: true, duration: 1.5 }); unitMarkers[unitId].openPopup(); }

@@ -18,24 +18,18 @@ $service_type = $_SESSION['service_type'] ?? 'Emergency Medical Services (EMS)';
 if (strpos($service_type, 'Law Enforcement') !== false) {
     $ui_icon_main = 'fa-shield-halved';
     $ui_icon_fleet = 'fa-car-side';
-    $ui_term_fleet = 'Patrol Units';
     $ui_color = 'var(--neon-blue)';
     $ui_hex = '#0ea5e9';
-    $ui_avatar = substr($agency_name, 0, 2);
 } elseif (strpos($service_type, 'Fire') !== false) {
     $ui_icon_main = 'fa-fire-extinguisher';
     $ui_icon_fleet = 'fa-truck-fast';
-    $ui_term_fleet = 'Fire Apparatus';
     $ui_color = '#f59e0b'; 
     $ui_hex = '#f59e0b';
-    $ui_avatar = substr($agency_name, 0, 2);
 } else {
     $ui_icon_main = 'fa-truck-medical';
     $ui_icon_fleet = 'fa-ambulance';
-    $ui_term_fleet = 'Ambulance Units';
     $ui_color = 'var(--neon-red)';
     $ui_hex = '#ef4444';
-    $ui_avatar = substr($agency_name, 0, 2);
 }
 
 // ---------------------------------------------------------
@@ -57,11 +51,11 @@ if (!isset($_SESSION['vehicle_list'])) {
     ];
 }
 
-// Session Repair (Ensures all elements have IDs and Efficiency metrics)
+// Session Repair
 if (isset($_SESSION['personnel_list'])) {
     foreach ($_SESSION['personnel_list'] as &$p) {
         if (!isset($p['id'])) $p['id'] = uniqid('p_');
-        if (!isset($p['efficiency'])) $p['efficiency'] = rand(75, 99); // Assign random efficiency if missing
+        if (!isset($p['efficiency'])) $p['efficiency'] = rand(75, 99); 
     }
     unset($p);
 }
@@ -75,32 +69,24 @@ if (isset($_SESSION['vehicle_list'])) {
 // ---------------------------------------------------------
 // DATA AGGREGATION FOR CHARTS
 // ---------------------------------------------------------
-
-// 1. Extract Personnel Names & Efficiency (Max 6 for clean chart display)
 $personnel_names = [];
 $personnel_efficiency = [];
 $display_count = 0;
 foreach($_SESSION['personnel_list'] as $p) {
     if ($display_count >= 6) break;
-    // Extract just the first name for cleaner chart labels
     $first_name = explode(' ', trim($p['name']))[0]; 
     $personnel_names[] = $first_name;
     $personnel_efficiency[] = $p['efficiency'];
     $display_count++;
 }
 
-// 2. Extract Fleet Composition by Type
 $fleet_type_counts = [];
 foreach($_SESSION['vehicle_list'] as $v) {
     $type = $v['type'] ?? 'Unknown';
     $fleet_type_counts[$type] = ($fleet_type_counts[$type] ?? 0) + 1;
 }
 
-// ---------------------------------------------------------
-// HANDLE FORM SUBMISSIONS & DELETIONS
-// ---------------------------------------------------------
-
-// Handle Deletions
+// Handle Form Submissions & Deletions
 if (isset($_GET['action']) && isset($_GET['id'])) {
     if ($_GET['action'] === 'delete_person') {
         $_SESSION['personnel_list'] = array_filter($_SESSION['personnel_list'], function($p) { return $p['id'] !== $_GET['id']; });
@@ -112,9 +98,7 @@ if (isset($_GET['action']) && isset($_GET['id'])) {
     }
 }
 
-// Handle Additions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    
     if (isset($_POST['action']) && $_POST['action'] === 'register_personnel') {
         $img_src = 'https://ui-avatars.com/api/?name=' . urlencode($_POST['p_name']) . '&background=random&color=fff';
         if (isset($_FILES['p_photo']) && $_FILES['p_photo']['error'] == 0) {
@@ -130,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'blood' => htmlspecialchars($_POST['p_blood']),
             'unit' => 'Unassigned',
             'status' => 'Available',
-            'efficiency' => rand(80, 100), // Assign new personnel a starting efficiency score
+            'efficiency' => rand(80, 100), 
             'img' => $img_src
         ];
         array_unshift($_SESSION['personnel_list'], $new_person); 
@@ -152,6 +136,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
 }
+
+// LOGO LOGIC
+$ui_avatar_text = substr($agency_name, 0, 2);
+$has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['agency_logo']);
 ?>
 
 <!DOCTYPE html>
@@ -197,7 +185,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 radial-gradient(circle at 85% 30%, rgba(239, 68, 68, 0.03), transparent 30%);
         }
 
-        /* SIDEBAR */
         .sidebar { width: 280px; background-color: var(--bg-surface); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 24px; z-index: 10; }
         .brand { font-size: 24px; font-weight: 700; display: flex; align-items: center; gap: 12px; color: var(--text-main); margin-bottom: 40px; text-decoration: none; }
         .nav-menu { list-style: none; flex: 1; }
@@ -208,11 +195,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .logout-btn { color: var(--neon-red); background: rgba(239, 68, 68, 0.05); }
         .logout-btn:hover { background: rgba(239, 68, 68, 0.1); color: var(--neon-red); border-left: 3px solid var(--neon-red); }
 
-        /* HEADER */
         .main-content { flex: 1; display: flex; flex-direction: column; overflow-y: auto; }
         .top-header { height: 80px; padding: 0 40px; display: flex; justify-content: space-between; align-items: center; background: rgba(11, 19, 32, 0.8); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,0.05); position: sticky; top: 0; z-index: 50; }
         .org-profile { display: flex; align-items: center; gap: 15px; }
-        .org-avatar { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; color: #fff; background: var(--agency-color); }
+        .org-avatar { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; color: #fff; background: var(--agency-color); object-fit: cover;}
 
         .dashboard-container { padding: 40px; display: flex; flex-direction: column; gap: 40px; }
         .section-header h2 { font-size: 28px; font-weight: 600; margin-bottom: 5px; }
@@ -258,13 +244,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         .section-heading { font-size: 14px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; margin-bottom: -10px; display: flex; align-items: center; gap: 10px; }
         .section-heading::after { content: ""; flex: 1; height: 1px; background: var(--border-color); }
-
     </style>
 </head>
 <body>
 
     <aside class="sidebar">
-        <a href="dashboard.php" class="brand"><i class="fas <?php echo $ui_icon_main; ?>" style="color: <?php echo $ui_color; ?>;"></i> AETMS</a>
+        <a href="dashboard.php" class="brand"><i class="logo"><img src="images/Aetms.png" alt="AETMS Logo" style="height: 45px; width: auto; object-fit: contain;"></i> AETMS</a>
         <ul class="nav-menu">
             <li class="nav-item"><a href="dashboard.php" class="nav-link"><i class="fas fa-border-all"></i> Command Center</a></li>
             <li class="nav-item"><a href="fleet_management.php" class="nav-link active"><i class="fas <?php echo $ui_icon_fleet; ?>"></i> Fleet Management</a></li>
@@ -278,10 +263,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <main class="main-content">
         <header class="top-header">
             <div></div>
+            
             <div class="org-profile">
                 <div class="org-info" style="text-align: right;"><h4 style="color: #fff;"><?php echo htmlspecialchars($agency_name); ?></h4><span style="color: <?php echo $ui_color; ?>;"><?php echo htmlspecialchars($service_type); ?></span></div>
-                <div class="org-avatar"><?php echo htmlspecialchars($ui_avatar); ?></div>
+                <?php if ($has_custom_logo): ?>
+                    <img src="<?php echo htmlspecialchars($_SESSION['agency_logo']); ?>" class="org-avatar" alt="Agency Logo">
+                <?php else: ?>
+                    <div class="org-avatar" style="text-transform: uppercase;"><?php echo htmlspecialchars($ui_avatar_text); ?></div>
+                <?php endif; ?>
             </div>
+
         </header>
 
         <div class="dashboard-container">
@@ -579,13 +570,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <script>
-        // ---------------------------------------------------------
-        // INITIALIZE CHART.JS GRAPHS
-        // ---------------------------------------------------------
         Chart.defaults.color = '#94a3b8';
         Chart.defaults.font.family = "'Poppins', sans-serif";
 
-        // 1. Personnel Efficiency Chart (Bar Chart)
         const ctxPersonnel = document.getElementById('personnelEfficiencyChart').getContext('2d');
         new Chart(ctxPersonnel, {
             type: 'bar',
@@ -617,7 +604,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         });
 
-        // 2. Fleet Composition Chart (Doughnut Chart)
         const ctxFleet = document.getElementById('fleetTypeChart').getContext('2d');
         new Chart(ctxFleet, {
             type: 'doughnut',
@@ -640,9 +626,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         });
 
-        // ---------------------------------------------------------
-        // UX: Change text/color when a file is dropped or selected
-        // ---------------------------------------------------------
         document.querySelectorAll('.upload-input').forEach(input => {
             input.addEventListener('change', function(e) {
                 if(e.target.files.length > 0) {

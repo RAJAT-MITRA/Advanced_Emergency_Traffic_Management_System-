@@ -21,22 +21,18 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
     $ui_icon_fleet = 'fa-car-side';
     $ui_color = 'var(--neon-blue)';
     $ui_hex = '#0ea5e9';
-    $ui_avatar = substr($agency_name, 0, 2);
 } elseif (strpos($service_type, 'Fire') !== false) {
     $ui_icon_main = 'fa-fire-extinguisher';
     $ui_icon_fleet = 'fa-truck-fast';
     $ui_color = '#f59e0b'; 
     $ui_hex = '#f59e0b';
-    $ui_avatar = substr($agency_name, 0, 2);
 } else {
     $ui_icon_main = 'fa-truck-medical';
     $ui_icon_fleet = 'fa-ambulance';
     $ui_color = 'var(--neon-red)';
     $ui_hex = '#ef4444';
-    $ui_avatar = substr($agency_name, 0, 2);
 }
 
-// MOCK LOG DATA
 $driver_logs = [
     ['time' => '14:32:10', 'driver' => 'Arindam Ghosh', 'unit' => 'UNIT-04', 'event' => 'Code 3 Dispatch', 'location' => 'ITI More', 'status' => 'En Route'],
     ['time' => '14:15:22', 'driver' => 'Sneha Das', 'unit' => 'UNIT-09', 'event' => 'Preemption Triggered', 'location' => 'Central Park Junction', 'status' => 'Active'],
@@ -44,6 +40,10 @@ $driver_logs = [
     ['time' => '13:10:44', 'driver' => 'Priya Banerjee', 'unit' => 'UNIT-14', 'event' => 'Traffic Delay Alert', 'location' => 'Kalyani Expressway', 'status' => 'Rerouting'],
     ['time' => '12:30:00', 'driver' => 'Rohan Chatterjee', 'unit' => 'HQ Pool', 'event' => 'Vehicle Maintenance', 'location' => 'Base Station', 'status' => 'Standby']
 ];
+
+// LOGO LOGIC
+$ui_avatar_text = substr($agency_name, 0, 2);
+$has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['agency_logo']);
 ?>
 
 <!DOCTYPE html>
@@ -90,7 +90,6 @@ $driver_logs = [
                 radial-gradient(circle at 85% 30%, rgba(239, 68, 68, 0.03), transparent 30%);
         }
 
-        /* SIDEBAR */
         .sidebar { width: 280px; background-color: var(--bg-surface); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 24px; z-index: 10; }
         .brand { font-size: 24px; font-weight: 700; display: flex; align-items: center; gap: 12px; color: var(--text-main); margin-bottom: 40px; text-decoration: none; }
         .nav-menu { list-style: none; flex: 1; }
@@ -101,18 +100,15 @@ $driver_logs = [
         .logout-btn { color: var(--neon-red); background: rgba(239, 68, 68, 0.05); }
         .logout-btn:hover { background: rgba(239, 68, 68, 0.1); color: var(--neon-red); border-left: 3px solid var(--neon-red); }
 
-        /* HEADER */
         .main-content { flex: 1; display: flex; flex-direction: column; overflow-y: auto; }
         .top-header { height: 80px; padding: 0 40px; display: flex; justify-content: space-between; align-items: center; background: rgba(11, 19, 32, 0.8); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,0.05); position: sticky; top: 0; z-index: 50; }
         .org-profile { display: flex; align-items: center; gap: 15px; }
-        .org-avatar { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; color: #fff; background: var(--agency-color); }
+        .org-avatar { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; color: #fff; background: var(--agency-color); object-fit: cover;}
 
-        /* LAYOUT */
         .dashboard-container { padding: 40px; display: flex; flex-direction: column; gap: 24px; }
         .section-header h2 { font-size: 28px; font-weight: 600; margin-bottom: 5px; }
         .section-header p { color: var(--text-muted); font-size: 14px; }
 
-        /* METRICS GRID */
         .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
         .metric-card { background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 16px; padding: 24px; display: flex; align-items: center; justify-content: space-between; transition: 0.3s; backdrop-filter: blur(10px); }
         .metric-card:hover { transform: translateY(-5px); border-color: var(--agency-color); box-shadow: 0 5px 20px rgba(<?php echo hexdec(substr($ui_hex, 1, 2)); ?>, <?php echo hexdec(substr($ui_hex, 3, 2)); ?>, <?php echo hexdec(substr($ui_hex, 5, 2)); ?>, 0.15); }
@@ -121,13 +117,11 @@ $driver_logs = [
         .metric-info .sub { font-size: 12px; font-weight: 500; }
         .metric-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
 
-        /* CHARTS GRID */
         .charts-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; }
         .panel { background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 16px; padding: 24px; backdrop-filter: blur(10px); display: flex; flex-direction: column; }
         .panel-title { font-size: 15px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #fff; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;}
         .chart-container { position: relative; height: 280px; width: 100%; }
 
-        /* TABLES */
         .data-table { width: 100%; border-collapse: collapse; }
         .data-table th { text-align: left; padding: 15px; color: var(--text-muted); font-size: 12px; border-bottom: 1px solid var(--border-color); text-transform: uppercase; letter-spacing: 0.5px;}
         .data-table td { padding: 15px; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.03); }
@@ -145,7 +139,7 @@ $driver_logs = [
 <body>
 
     <aside class="sidebar">
-        <a href="dashboard.php" class="brand"><i class="fas <?php echo $ui_icon_main; ?>" style="color: <?php echo $ui_color; ?>;"></i> AETMS</a>
+        <a href="dashboard.php" class="brand"><i class="logo"><img src="images/Aetms.png" alt="AETMS Logo" style="height: 45px; width: auto; object-fit: contain;"></i> AETMS</a>
         <ul class="nav-menu">
             <li class="nav-item"><a href="dashboard.php" class="nav-link"><i class="fas fa-border-all"></i> Command Center</a></li>
             <li class="nav-item"><a href="fleet_management.php" class="nav-link"><i class="fas <?php echo $ui_icon_fleet; ?>"></i> Fleet Management</a></li>
@@ -161,10 +155,16 @@ $driver_logs = [
             <div style="color: var(--text-muted); font-size: 14px;">
                 <i class="fas fa-calendar-alt" style="margin-right: 8px;"></i> Data Range: <strong>Last 30 Days</strong>
             </div>
+            
             <div class="org-profile">
                 <div class="org-info" style="text-align: right;"><h4 style="color: #fff;"><?php echo htmlspecialchars($agency_name); ?></h4><span style="color: <?php echo $ui_color; ?>;"><?php echo htmlspecialchars($service_type); ?></span></div>
-                <div class="org-avatar"><?php echo htmlspecialchars($ui_avatar); ?></div>
+                <?php if ($has_custom_logo): ?>
+                    <img src="<?php echo htmlspecialchars($_SESSION['agency_logo']); ?>" class="org-avatar" alt="Agency Logo">
+                <?php else: ?>
+                    <div class="org-avatar" style="text-transform: uppercase;"><?php echo htmlspecialchars($ui_avatar_text); ?></div>
+                <?php endif; ?>
             </div>
+
         </header>
 
         <div class="dashboard-container">
@@ -276,15 +276,11 @@ $driver_logs = [
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <script>
-        // Global Chart Defaults
         Chart.defaults.color = '#94a3b8'; 
         Chart.defaults.font.family = "'Poppins', sans-serif";
         const gridColor = 'rgba(255, 255, 255, 0.05)';
         const primaryColor = '<?php echo $ui_hex; ?>';
 
-        // -------------------------------------------------------------
-        // 1. LINE CHART: Most Asked Time (Volume by Hour)
-        // -------------------------------------------------------------
         const ctxTime = document.getElementById('timeVolumeChart').getContext('2d');
         new Chart(ctxTime, {
             type: 'line',
@@ -314,9 +310,6 @@ $driver_logs = [
             }
         });
 
-        // -------------------------------------------------------------
-        // 2. BAR CHART: Most Common Cases
-        // -------------------------------------------------------------
         const ctxCase = document.getElementById('caseTypeChart').getContext('2d');
         new Chart(ctxCase, {
             type: 'bar',
@@ -339,9 +332,6 @@ $driver_logs = [
             }
         });
 
-        // -------------------------------------------------------------
-        // 3. DOUGHNUT CHART: Most Dangerous Locations (Kalyani Hotspots)
-        // -------------------------------------------------------------
         const ctxHotspot = document.getElementById('hotspotChart').getContext('2d');
         new Chart(ctxHotspot, {
             type: 'doughnut',
@@ -362,9 +352,6 @@ $driver_logs = [
             }
         });
 
-        // -------------------------------------------------------------
-        // 4. POLAR AREA CHART: Most Used Vehicles (Utilization)
-        // -------------------------------------------------------------
         const ctxVehicle = document.getElementById('vehicleUtilChart').getContext('2d');
         new Chart(ctxVehicle, {
             type: 'polarArea',

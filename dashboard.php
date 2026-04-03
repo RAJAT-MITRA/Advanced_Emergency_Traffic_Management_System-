@@ -17,7 +17,6 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
     $ui_term_dispatch = 'Active Interventions';
     $ui_color = 'var(--neon-blue)';
     $ui_hex = '#0ea5e9';
-    $ui_avatar = substr($agency_name, 0, 2);
     $eq_title = "Tactical Readiness";
     $eq_1 = ["Body Cameras", "45 / 45", "var(--success-green)"];
     $eq_2 = ["Spike Strips", "12 / 12", "var(--success-green)"];
@@ -29,7 +28,6 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
     $ui_term_dispatch = 'Active Alarms';
     $ui_color = '#f59e0b'; 
     $ui_hex = '#f59e0b';
-    $ui_avatar = substr($agency_name, 0, 2);
     $eq_title = "Apparatus Inventory";
     $eq_1 = ["SCBA Air Tanks", "58 / 60", "var(--success-green)"];
     $eq_2 = ["Thermal Cameras", "4 / 6", "var(--warning-yellow)"];
@@ -41,12 +39,15 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
     $ui_term_dispatch = 'Critical Dispatches';
     $ui_color = 'var(--neon-red)';
     $ui_hex = '#ef4444';
-    $ui_avatar = substr($agency_name, 0, 2);
     $eq_title = "Medical Supplies";
     $eq_1 = ["O2 Cylinders", "24 / 30", "var(--warning-yellow)"];
     $eq_2 = ["Defibrillators (AED)", "15 / 15", "var(--success-green)"];
     $eq_3 = ["Trauma Kits", "18 / 20", "var(--success-green)"];
 }
+
+// LOGO LOGIC
+$ui_avatar_text = substr($agency_name, 0, 2);
+$has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['agency_logo']);
 ?>
 
 <!DOCTYPE html>
@@ -74,6 +75,7 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
             --text-main: #f8fafc;
             --text-muted: #94a3b8;
             --border-color: rgba(255, 255, 255, 0.08);
+            --agency-color: <?php echo $ui_hex; ?>;
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
@@ -99,18 +101,18 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
         .nav-menu { list-style: none; flex: 1; }
         .nav-item { margin-bottom: 8px; }
         .nav-link { display: flex; align-items: center; gap: 15px; padding: 14px 20px; color: var(--text-muted); text-decoration: none; border-radius: 8px; transition: all 0.3s ease; font-weight: 500; border-left: 3px solid transparent; }
-        .nav-link.active { background-color: rgba(14, 165, 233, 0.1); color: var(--neon-blue); border-left: 3px solid var(--neon-blue); }
-        .nav-link:hover:not(.active) { background-color: rgba(16, 185, 129, 0.05); color: var(--text-main); border-left: 3px solid var(--success-green); }
+        .nav-link.active { background-color: rgba(<?php echo hexdec(substr($ui_hex, 1, 2)); ?>, <?php echo hexdec(substr($ui_hex, 3, 2)); ?>, <?php echo hexdec(substr($ui_hex, 5, 2)); ?>, 0.1); color: var(--agency-color); border-left: 3px solid var(--agency-color); }
+        .nav-link:hover:not(.active) { background-color: rgba(255,255,255,0.05); color: var(--text-main); border-left: 3px solid var(--success-green); }
         .logout-btn { color: var(--neon-red); background: rgba(239, 68, 68, 0.05); border: 1px solid transparent; }
         .logout-btn:hover:not(.active) { background: rgba(239, 68, 68, 0.1); color: var(--neon-red); border-left: 3px solid var(--neon-red); }
 
         .main-content { flex: 1; display: flex; flex-direction: column; overflow-y: auto; position: relative; }
-        .top-header { height: 80px; padding: 0 40px; display: flex; justify-content: space-between; align-items: center; background: rgba(11, 19, 32, 0.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 50; border-bottom: 1px solid rgba(16, 185, 129, 0.2); }
+        .top-header { height: 80px; padding: 0 40px; display: flex; justify-content: space-between; align-items: center; background: rgba(11, 19, 32, 0.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 50; border-bottom: 1px solid rgba(255,255,255,0.05); }
         .search-bar { background: rgba(0,0,0,0.2); padding: 10px 20px; border-radius: 50px; border: 1px solid var(--border-color); font-size: 14px; display: flex; align-items: center; width: 350px; transition: 0.3s; }
         .search-bar:hover, .search-bar:focus-within { border-color: var(--success-green); box-shadow: 0 0 10px rgba(16, 185, 129, 0.1); }
         
         .org-profile { display: flex; align-items: center; gap: 15px; }
-        .org-avatar { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; color: #fff; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+        .org-avatar { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; color: #fff; background: var(--agency-color); object-fit: cover; }
         .org-info h4 { font-size: 16px; line-height: 1.2; letter-spacing: 0.5px; }
         .org-info span { font-size: 13px; font-weight: 500; }
 
@@ -155,44 +157,19 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
         .badge-standby { background: var(--green-glow); color: var(--success-green); }
         .badge-offline { background: rgba(148, 163, 184, 0.15); color: var(--warning-yellow); }
 
-        /* =========================================
-           BULLETPROOF HORIZONTAL SCROLL FIX
-        ========================================= */
-        .call-logs-wrapper { 
-            display: flex; 
-            flex-wrap: nowrap; 
-            gap: 16px; 
-            overflow-x: auto; 
-            padding-bottom: 16px; 
-            width: 100%; 
-            -webkit-overflow-scrolling: touch; /* Smooth scroll on touch devices */
-        }
-        
+        .call-logs-wrapper { display: flex; flex-wrap: nowrap; gap: 16px; overflow-x: auto; padding-bottom: 16px; width: 100%; -webkit-overflow-scrolling: touch; }
         .call-logs-wrapper::-webkit-scrollbar { height: 8px; }
         .call-logs-wrapper::-webkit-scrollbar-track { background: rgba(0,0,0,0.3); border-radius: 10px; }
         .call-logs-wrapper::-webkit-scrollbar-thumb { background: #475569; border-radius: 10px; transition: 0.3s; }
         .call-logs-wrapper::-webkit-scrollbar-thumb:hover { background: var(--success-green); }
 
-        .caller-log { 
-            flex-shrink: 0; /* THE HOLY GRAIL FIX: This forcibly stops the card from squishing */
-            width: 300px; /* Locks the width */
-            display: flex; 
-            align-items: flex-start; 
-            gap: 15px; 
-            background: rgba(0,0,0,0.3); 
-            padding: 18px; 
-            border-radius: 12px; 
-            border: 1px solid var(--border-color); 
-            transition: 0.2s; 
-        }
+        .caller-log { flex-shrink: 0; width: 300px; display: flex; align-items: flex-start; gap: 15px; background: rgba(0,0,0,0.3); padding: 18px; border-radius: 12px; border: 1px solid var(--border-color); transition: 0.2s; }
         .caller-log:hover { background: rgba(255,255,255,0.05); transform: translateY(-3px); border-color: var(--success-green); }
-        
         .caller-img { width: 50px; height: 50px; border-radius: 8px; object-fit: cover; background: #334155; }
         .caller-info h4 { font-size: 15px; color: #fff; margin-bottom: 4px; letter-spacing: 0.3px; }
         .caller-info p { font-size: 12px; color: var(--text-muted); margin-bottom: 10px; line-height: 1.3; }
         .caller-meta { display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 11px; }
 
-        /* Maps */
         .map-placeholder { width: 100%; background: #0f172a; border-radius: 8px; border: 1px solid var(--border-color); display: flex; flex-direction: column; align-items: center; justify-content: center; }
         .leaflet-container { background: #03060a !important; font-family: 'Poppins', sans-serif; }
         .leaflet-popup-content-wrapper { background: rgba(15, 23, 42, 0.95); color: #fff; border: 1px solid var(--border-color); border-radius: 8px; backdrop-filter: blur(10px); }
@@ -201,12 +178,18 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
         .custom-hq-icon { background-color: <?php echo $ui_hex; ?>; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 15px <?php echo $ui_hex; ?>; }
         .custom-unit-icon { background-color: #fff; border-radius: 50%; border: 2px solid <?php echo $ui_hex; ?>; display: flex; align-items: center; justify-content: center; font-size: 10px; color: <?php echo $ui_hex; ?>; box-shadow: 0 0 10px rgba(255,255,255,0.5); }
         .leaflet-control-attribution { display: none !important; }
+
+        /* DASHBOARD FOOTER */
+        .dashboard-footer { background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 16px; padding: 35px 20px; margin-top: 20px; text-align: center; backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        .footer-brand { font-size: 22px; font-weight: 700; color: #fff; display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; letter-spacing: 1px; }
+        .footer-subtitle { color: var(--text-muted); font-size: 14px; font-weight: 400; margin-bottom: 8px; }
+        .footer-copy { color: rgba(148, 163, 184, 0.5); font-size: 12px; }
     </style>
 </head>
 <body>
 
     <aside class="sidebar">
-        <a href="dashboard.php" class="brand"><i class="fas <?php echo $ui_icon_main; ?>" style="color: <?php echo $ui_color; ?>;"></i> AETMS</a>
+        <a href="dashboard.php" class="brand"><i class="logo"><img src="images/Aetms.png" alt="AETMS Logo" style="height: 45px; width: auto; object-fit: contain;"></i> AETMS</a>
         <ul class="nav-menu">
             <li class="nav-item"><a href="dashboard.php" class="nav-link active"><i class="fas fa-border-all"></i> Command Center</a></li>
             <li class="nav-item"><a href="fleet_management.php" class="nav-link"><i class="fas <?php echo $ui_icon_fleet; ?>"></i> Fleet Management</a></li>
@@ -223,10 +206,16 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
                 <i class="fas fa-search" style="margin-right: 10px; color: var(--text-muted);"></i> 
                 <input type="text" placeholder="Search node ID, personnel, or intersection..." style="background: transparent; border: none; outline: none; color: #fff; width: 100%;">
             </div>
+            
             <div class="org-profile">
                 <div class="org-info" style="text-align: right;"><h4 style="color: #fff;"><?php echo htmlspecialchars($agency_name); ?></h4><span style="color: <?php echo $ui_color; ?>;"><?php echo htmlspecialchars($service_type); ?></span></div>
-                <div class="org-avatar" style="background: <?php echo $ui_color; ?>;"><?php echo htmlspecialchars($ui_avatar); ?></div>
+                <?php if ($has_custom_logo): ?>
+                    <img src="<?php echo htmlspecialchars($_SESSION['agency_logo']); ?>" class="org-avatar" alt="Agency Logo">
+                <?php else: ?>
+                    <div class="org-avatar" style="text-transform: uppercase;"><?php echo htmlspecialchars($ui_avatar_text); ?></div>
+                <?php endif; ?>
             </div>
+            
         </header>
 
         <div class="dashboard-container">
@@ -318,7 +307,6 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
             </div>
 
             <div class="content-grid">
-                
                 <div style="display: flex; flex-direction: column; gap: 24px; min-width: 0;">
                     
                     <div class="panel" style="padding: 0; overflow: hidden; display: flex; flex-direction: column; height: 350px;">
@@ -369,9 +357,8 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
                         </div>
                     </div>
 
-                    <div class="panel" style="width: 1550px; overflow: hidden;">
+                    <div class="panel" style="width: 100%; overflow: hidden;">
                         <div class="panel-title">Latest Incoming Dispatches </div>
-                        
                         <div class="call-logs-wrapper" id="callLogsWrapper">
                             <div class="caller-log">
                                 <img src="https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=100&q=80" class="caller-img" alt="Sourav">
@@ -407,7 +394,6 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
                 </div>
 
                 <div style="display: flex; flex-direction: column; gap: 24px;">
-                    
                     <div class="panel" style="padding: 0; display: flex; flex-direction: column; overflow: hidden;">
                         <div class="panel-title" style="margin-bottom: 0; padding: 20px 20px 10px 20px; z-index: 10;">HQ Perimeter Traffic</div>
                         <div id="trafficMiniMap" style="height: 180px; width: 100%; z-index: 1; border-bottom: 1px solid var(--border-color);"></div>
@@ -431,18 +417,22 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
                             <li style="display: flex; justify-content: space-between; padding: 12px 0;"><span style="color: var(--text-main); font-size: 14px;"><?php echo $eq_3[0]; ?></span><span style="color: <?php echo $eq_3[2]; ?>; font-weight: 600; font-size: 14px;"><?php echo $eq_3[1]; ?></span></li>
                         </ul>
                     </div>
-
                 </div>
             </div>
 
+            <footer class="dashboard-footer">
+                <div class="footer-brand">
+                    <i class="fas <?php echo $ui_icon_main; ?>" style="color: <?php echo $ui_color; ?>;"></i> AETMS
+                </div>
+                <div class="footer-subtitle">Advance Emergency Traffic Management System.</div>
+                <div class="footer-copy">&copy; 2026 All Rights Reserved.</div>
+            </footer>
         </div>
     </main>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    
     <script>
-        /* 1. CHART.JS INTEGRATION */
         Chart.defaults.color = '#94a3b8'; 
         Chart.defaults.font.family = "'Poppins', sans-serif";
 
@@ -471,7 +461,6 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
             options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { r: { angleLines: { color: 'rgba(255,255,255,0.1)' }, grid: { color: 'rgba(255,255,255,0.1)' }, pointLabels: { color: '#94a3b8', font: { size: 10 } }, ticks: { display: false } } } }
         });
 
-        /* 2. LEAFLET MAPS */
         const darkTilesUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
         const tileOptions = { maxZoom: 19 };
         const kalyaniCoords = [22.9784, 88.4336]; 
@@ -490,7 +479,6 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
         L.polyline([[22.9784, 88.4336], [22.9750, 88.4300], [22.9710, 88.4280]], {color: '#ef4444', weight: 6, opacity: 0.8}).addTo(trafficMap);
         L.polyline([[22.9784, 88.4336], [22.9810, 88.4300], [22.9850, 88.4250]], {color: '#f59e0b', weight: 6, opacity: 0.8}).addTo(trafficMap);
 
-        /* 3. HORIZONTAL SCROLL UX FIX */
         const scrollContainer = document.getElementById('callLogsWrapper');
         if (scrollContainer) {
             scrollContainer.addEventListener('wheel', (evt) => {

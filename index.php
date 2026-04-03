@@ -17,7 +17,8 @@
 
     <nav class="navbar">
         <div class="logo">
-            <i class="fas fa-truck-medical logo-icon"></i> AETMS
+            <img src="images/Aetms.png" alt="AETMS Logo" style="height: 45px; width: auto; object-fit: contain;"> 
+            AETMS
         </div>
         <ul class="nav-links">
             <li><a href="#problem">The Reality</a></li>
@@ -170,8 +171,8 @@
                 </div>
             </div>
             
-            <div class="image-wrapper reveal" style="margin-top: 60px; background: white; padding: 20px; aspect-ratio: 21 / 9; display: flex; align-items: center; justify-content: center;">
-                <img src="images/flc.png" alt="AETMS Operational Flowchart" style="width: 100%; height: 100%; object-fit: contain; object-position: center;">
+            <div class="image-wrapper reveal" style="margin-top: 60px; background: #1e2b3b; padding: 20px; aspect-ratio: 21 / 9; display: flex; align-items: center; justify-content: center;">
+                <img src="images/flc2.png" alt="AETMS Operational Flowchart" style="width: 100%; height: 100%; object-fit: contain; object-position: center;">
             </div>
 
         </div>
@@ -203,7 +204,7 @@
                 
                 <div class="glass-card team-card reveal reveal-delay-2">
                     <div class="team-img-wrapper">
-                        <img src="images/Sagar.jpeg" alt="Sagar Shaw" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=Sagar+Shaw&background=0b1320&color=ef4444&rounded=true';">
+                        <img src="images\Sagar.jpeg" alt="Sagar Shaw" onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=Sagar+Shaw&background=0b1320&color=ef4444&rounded=true';">
                     </div>
                     <h3>Sagar Shaw</h3>
                     <p class="text-red">Routing Algorithms</p>
@@ -230,7 +231,8 @@
 
     <footer class="landing-footer">
         <div class="logo">
-            <i class="fas fa-truck-medical text-red"></i> AETMS
+            <img src="images/Aetms.png" alt="AETMS Logo" style="height: 50px; width: auto; object-fit: contain;"> 
+            AETMS
         </div>
         <div class="landing-footer-subtitle">Advance Emergency Traffic Management System.</div>
         <div class="landing-footer-copy">&copy; <?php echo date("Y"); ?> All Rights Reserved.</div>
