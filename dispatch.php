@@ -16,29 +16,71 @@ $agency_name = $_SESSION['agency_name'] ?? 'Unknown Agency';
 $service_type = $_SESSION['service_type'] ?? 'Emergency Medical Services (EMS)';
 $user_id = $_SESSION['user_id'];
 
-// DYNAMIC THEME LOGIC
+// ---------------------------------------------------------
+// DYNAMIC DEPARTMENT-SPECIFIC LOGIC
+// ---------------------------------------------------------
+$incident_types = [];
+$dummy_fleet = [];
+$dummy_staff = [];
+
 if (strpos($service_type, 'Law Enforcement') !== false) {
     $ui_icon_main = 'fa-shield-halved';
     $ui_icon_fleet = 'fa-car-side';
     $ui_color = 'var(--neon-blue)';
     $ui_hex = '#0ea5e9';
-    $default_lat = 22.9750; $default_lng = 88.4340; // Kalyani Police roughly
+    $default_lat = 22.9750; $default_lng = 88.4340;
+    
+    $incident_types = ['Violent Crime / Assault', 'Armed Robbery in Progress', 'Severe Traffic Collision', 'Public Disturbance / Riot', 'Active Hostage Situation'];
+    $dummy_fleet = [
+        ['callsign' => 'AIR-1', 'type' => 'Police Helicopter'],
+        ['callsign' => 'SWAT-01', 'type' => 'Armored Tactical Unit'],
+        ['callsign' => 'MUTUAL-AID-KLY', 'type' => 'Neighboring Precinct']
+    ];
+    $dummy_staff = [
+        ['name' => 'Air Support Pilot', 'rfid' => 'AIR-01'],
+        ['name' => 'Tactical Commander', 'rfid' => 'SWAT-99'],
+        ['name' => 'Reserve Officer', 'rfid' => 'RES-05']
+    ];
 } elseif (strpos($service_type, 'Fire') !== false) {
     $ui_icon_main = 'fa-fire-extinguisher';
     $ui_icon_fleet = 'fa-truck-fast';
     $ui_color = '#f59e0b'; 
     $ui_hex = '#f59e0b';
-    $default_lat = 22.9784; $default_lng = 88.4336; // Kalyani Fire roughly
+    $default_lat = 22.9784; $default_lng = 88.4336;
+    
+    $incident_types = ['Major Structural Fire', 'Vehicle Fire', 'Hazardous Materials Spill', 'Search & Rescue Operation', 'Wildfire / Brush Fire'];
+    $dummy_fleet = [
+        ['callsign' => 'LADDER-99', 'type' => 'Aerial Ladder Truck'],
+        ['callsign' => 'HAZMAT-1', 'type' => 'Hazmat Response Unit'],
+        ['callsign' => 'MUTUAL-AID-F', 'type' => 'Neighboring Fire Dept']
+    ];
+    $dummy_staff = [
+        ['name' => 'Hazmat Specialist', 'rfid' => 'HAZ-01'],
+        ['name' => 'Rescue Battalion Chief', 'rfid' => 'RES-C'],
+        ['name' => 'Volunteer Firefighter', 'rfid' => 'VOL-01']
+    ];
 } else {
     $ui_icon_main = 'fa-truck-medical';
     $ui_icon_fleet = 'fa-ambulance';
     $ui_color = 'var(--neon-red)';
     $ui_hex = '#ef4444';
-    $default_lat = 22.9920; $default_lng = 88.4480; // AIIMS / JNM roughly
+    $default_lat = 22.9920; $default_lng = 88.4480;
+    
+    $incident_types = ['Cardiac Arrest', 'Severe Trauma / Hemorrhage', 'Vehicle Collision Injuries', 'Acute Respiratory Distress', 'Mass Casualty Incident'];
+    $dummy_fleet = [
+        ['callsign' => 'MEDEVAC-1', 'type' => 'Airlift Helicopter'],
+        ['callsign' => 'RESCUE-2', 'type' => 'Heavy Rescue Ambulance'],
+        ['callsign' => 'MUTUAL-AID-M', 'type' => 'Neighboring Hospital Unit']
+    ];
+    $dummy_staff = [
+        ['name' => 'Flight Medic', 'rfid' => 'AIR-MED'],
+        ['name' => 'Trauma Surgeon', 'rfid' => 'SURG-1'],
+        ['name' => 'Reserve Paramedic', 'rfid' => 'RES-P']
+    ];
 }
 
 // ---------------------------------------------------------
-// CONNECT TO MYSQL DATABASE & AUTO-SETUP TABLE
+// CONNECT TO MYSQL DATABASE
 // ---------------------------------------------------------
 $mysqli = new mysqli("localhost", "root", "", "aenamts");
 if ($mysqli->connect_error) { die("Database connection failed: " . $mysqli->connect_error); }
@@ -59,12 +101,10 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS Incidents (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 )");
 
-// FIXED: Removed the ALTER TABLE line that was causing the duplicate column crash!
-
 $flash_msg = "";
 
 // ---------------------------------------------------------
-// HANDLE FORM SUBMISSIONS (NEW DISPATCH OR RESOLVE)
+// HANDLE FORM SUBMISSIONS
 // ---------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['action']) && $_POST['action'] === 'new_dispatch') {
@@ -77,19 +117,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $unit = htmlspecialchars($_POST['assigned_unit']);
         $personnel = htmlspecialchars($_POST['assigned_personnel']);
 
-        // 1. Insert the Incident
         $stmt = $mysqli->prepare("INSERT INTO Incidents (user_id, caller_name, incident_type, severity, location_desc, lat, lng, assigned_unit, assigned_personnel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
         $stmt->bind_param("isssssdss", $user_id, $caller, $type, $severity, $loc_desc, $lat, $lng, $unit, $personnel);
         $stmt->execute();
         $stmt->close();
 
-        // 2. Update the Vehicle status to "Deployed"
         $stmt2 = $mysqli->prepare("UPDATE Vehicles SET status = 'Deployed' WHERE callsign = ? AND user_id = ?");
         $stmt2->bind_param("si", $unit, $user_id);
         $stmt2->execute();
         $stmt2->close();
         
-        // 3. Update the Personnel status to "On Duty"
         $stmt3 = $mysqli->prepare("UPDATE Personnel SET status = 'On Duty' WHERE name = ? AND user_id = ?");
         $stmt3->bind_param("si", $personnel, $user_id);
         $stmt3->execute();
@@ -103,44 +140,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $unit = htmlspecialchars($_POST['assigned_unit']);
         $personnel = htmlspecialchars($_POST['assigned_personnel']);
 
-        // Mark resolved
         $mysqli->query("UPDATE Incidents SET status = 'Resolved' WHERE id = $inc_id AND user_id = $user_id");
         
-        // Free up vehicle
         $stmt2 = $mysqli->prepare("UPDATE Vehicles SET status = 'Available' WHERE callsign = ? AND user_id = ?");
         $stmt2->bind_param("si", $unit, $user_id);
         $stmt2->execute();
         $stmt2->close();
         
-        // Free up personnel
         $stmt3 = $mysqli->prepare("UPDATE Personnel SET status = 'Available' WHERE name = ? AND user_id = ?");
         $stmt3->bind_param("si", $personnel, $user_id);
         $stmt3->execute();
         $stmt3->close();
 
-        $flash_msg = "<div class='flash-alert' style='color: var(--success-green); border-color: var(--success-green); background: rgba(16, 185, 129, 0.15);'><i class='fas fa-check-circle'></i> Incident #$inc_id cleared. Unit $unit & Personnel returning to Available status.</div>";
+        $flash_msg = "<div class='flash-alert' style='color: var(--success-green); border-color: var(--success-green); background: rgba(16, 185, 129, 0.15);'><i class='fas fa-check-circle'></i> Incident #$inc_id officially cleared. Personnel returning to Available status.</div>";
     }
 }
 
 // ---------------------------------------------------------
 // FETCH DATA FOR UI
 // ---------------------------------------------------------
-// Fetch Available Vehicles
 $available_vehicles = [];
 $v_res = $mysqli->query("SELECT callsign, type FROM Vehicles WHERE user_id = $user_id AND status = 'Available'");
-if ($v_res) { while ($row = $v_res->fetch_assoc()) { $available_vehicles[] = $row; } }
+if ($v_res) { while ($row = $v_res->fetch_assoc()) { $row['is_dummy'] = false; $available_vehicles[] = $row; } }
+foreach ($dummy_fleet as $df) { $df['is_dummy'] = true; $available_vehicles[] = $df; }
 
-// Fetch Available Personnel
 $available_personnel = [];
 $p_res = $mysqli->query("SELECT name, rfid FROM Personnel WHERE user_id = $user_id AND status = 'Available'");
-if ($p_res) { while ($row = $p_res->fetch_assoc()) { $available_personnel[] = $row; } }
+if ($p_res) { while ($row = $p_res->fetch_assoc()) { $row['is_dummy'] = false; $available_personnel[] = $row; } }
+foreach ($dummy_staff as $ds) { $ds['is_dummy'] = true; $available_personnel[] = $ds; }
 
-// Fetch Active Incidents
+// UPDATED QUERY: Now fetches both 'Active' AND 'Clearance Requested'
 $active_incidents = [];
-$i_res = $mysqli->query("SELECT * FROM Incidents WHERE user_id = $user_id AND status = 'Active' ORDER BY created_at DESC");
+$i_res = $mysqli->query("SELECT * FROM Incidents WHERE user_id = $user_id AND status IN ('Active', 'Clearance Requested') ORDER BY created_at DESC");
 if ($i_res) { while ($row = $i_res->fetch_assoc()) { $active_incidents[] = $row; } }
 
-// LOGO LOGIC
+$dispatch_history = [];
+$h_res = $mysqli->query("SELECT * FROM Incidents WHERE user_id = $user_id AND status = 'Resolved' ORDER BY created_at DESC LIMIT 15");
+if ($h_res) { while ($row = $h_res->fetch_assoc()) { $dispatch_history[] = $row; } }
+
 $ui_avatar_text = substr($agency_name, 0, 2);
 $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['agency_logo']);
 ?>
@@ -216,8 +253,11 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
         .btn-dispatch { background: var(--neon-red); color: #fff; border: none; padding: 16px; border-radius: 8px; font-weight: 700; font-size: 15px; cursor: pointer; transition: 0.3s; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; text-transform: uppercase; letter-spacing: 1px; margin-top: auto;}
         .btn-dispatch:hover { filter: brightness(1.2); box-shadow: 0 0 20px rgba(239, 68, 68, 0.4); }
 
-        .btn-resolve { background: transparent; border: 1px solid var(--success-green); color: var(--success-green); padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.3s; }
-        .btn-resolve:hover { background: var(--success-green); color: #fff; }
+        .btn-resolve { background: transparent; border: 1px solid var(--text-muted); color: var(--text-muted); padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.3s; }
+        .btn-resolve:hover { background: rgba(255,255,255,0.1); color: #fff; }
+        
+        .btn-approve { background: var(--warning-yellow); color: #000; border: none; padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; transition: 0.3s; box-shadow: 0 0 10px rgba(245, 158, 11, 0.4); }
+        .btn-approve:hover { filter: brightness(1.1); transform: scale(1.05); }
         
         .btn-locate { background: rgba(14, 165, 233, 0.1); border: 1px solid var(--neon-blue); color: var(--neon-blue); padding: 12px 15px; border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.3s; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
         .btn-locate:hover { background: var(--neon-blue); color: #fff; box-shadow: 0 0 15px rgba(14, 165, 233, 0.4); }
@@ -229,8 +269,11 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
         .data-table tr:hover td { background: rgba(255,255,255,0.02); }
         .badge { padding: 4px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
         .badge-red { background: rgba(239, 68, 68, 0.15); color: var(--neon-red); border: 1px solid rgba(239, 68, 68, 0.3); }
-        .badge-yellow { background: rgba(245, 158, 11, 0.15); color: var(--warning-yellow); border: 1px solid rgba(245, 158, 11, 0.3); }
-        .badge-gray { background: rgba(255, 255, 255, 0.1); color: var(--text-muted); }
+        .badge-yellow { background: rgba(245, 158, 11, 0.2); color: var(--warning-yellow); border: 1px solid rgba(245, 158, 11, 0.5); }
+        .badge-gray { background: rgba(255, 255, 255, 0.1); color: var(--text-muted); border: 1px solid rgba(255,255,255,0.2); }
+        
+        optgroup { font-weight: bold; color: var(--text-muted); background: #000; }
+        option { color: #fff; background: rgba(0,0,0,0.8); }
     </style>
 </head>
 <body>
@@ -300,11 +343,9 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
                                 <label class="form-label">Incident Type</label>
                                 <select name="incident_type" class="form-control" required style="cursor: pointer; background-color: rgba(0,0,0,0.8);">
                                     <option value="" disabled selected>Select...</option>
-                                    <option value="Vehicle Collision">Vehicle Collision</option>
-                                    <option value="Medical Emergency">Medical Emergency</option>
-                                    <option value="Structural Fire">Structural Fire</option>
-                                    <option value="Violent Crime">Violent Crime</option>
-                                    <option value="Hazmat Spill">Hazmat Spill</option>
+                                    <?php foreach($incident_types as $type): ?>
+                                        <option value="<?php echo $type; ?>"><?php echo $type; ?></option>
+                                    <?php endforeach; ?>
                                 </select>
                             </div>
                             <div class="form-group">
@@ -321,7 +362,7 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
                         <div class="form-group">
                             <label class="form-label">Location Search (Geocoding)</label>
                             <div style="display: flex; gap: 10px;">
-                                <input type="text" id="location_desc" name="location_desc" class="form-control" placeholder="e.g. ITI More, Kalyani" required>
+                                <input type="text" id="location_desc" name="location_desc" class="form-control" placeholder="e.g. ITI More, Kalyani (Or click map to auto-fill)">
                                 <button type="button" id="btn-search-map" class="btn-locate">
                                     <i class="fas fa-search-location"></i> Locate
                                 </button>
@@ -347,9 +388,20 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
                                         <option value="" disabled selected>NO FLEET AVAILABLE</option>
                                     <?php else: ?>
                                         <option value="" disabled selected>Select Unit...</option>
-                                        <?php foreach($available_vehicles as $v): ?>
-                                            <option value="<?php echo htmlspecialchars($v['callsign']); ?>"><?php echo htmlspecialchars($v['callsign']); ?></option>
-                                        <?php endforeach; ?>
+                                        <optgroup label="Database Vehicles">
+                                            <?php foreach($available_vehicles as $v): ?>
+                                                <?php if(!$v['is_dummy']): ?>
+                                                    <option value="<?php echo htmlspecialchars($v['callsign']); ?>"><?php echo htmlspecialchars($v['callsign']); ?></option>
+                                                <?php endif; ?>
+                                            <?php endforeach; ?>
+                                        </optgroup>
+                                        <optgroup label="Virtual / Backup Units">
+                                            <?php foreach($available_vehicles as $v): ?>
+                                                <?php if($v['is_dummy']): ?>
+                                                    <option value="<?php echo htmlspecialchars($v['callsign']); ?>"><?php echo htmlspecialchars($v['callsign']) . " (" . htmlspecialchars($v['type']) . ")"; ?></option>
+                                                <?php endif; ?>
+                                            <?php endforeach; ?>
+                                        </optgroup>
                                     <?php endif; ?>
                                 </select>
                             </div>
@@ -361,9 +413,20 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
                                         <option value="" disabled selected>NO STAFF AVAILABLE</option>
                                     <?php else: ?>
                                         <option value="" disabled selected>Select Officer...</option>
-                                        <?php foreach($available_personnel as $p): ?>
-                                            <option value="<?php echo htmlspecialchars($p['name']); ?>"><?php echo htmlspecialchars($p['name']); ?></option>
-                                        <?php endforeach; ?>
+                                        <optgroup label="Database Personnel">
+                                            <?php foreach($available_personnel as $p): ?>
+                                                <?php if(!$p['is_dummy']): ?>
+                                                    <option value="<?php echo htmlspecialchars($p['name']); ?>"><?php echo htmlspecialchars($p['name']); ?></option>
+                                                <?php endif; ?>
+                                            <?php endforeach; ?>
+                                        </optgroup>
+                                        <optgroup label="Support Personnel">
+                                            <?php foreach($available_personnel as $p): ?>
+                                                <?php if($p['is_dummy']): ?>
+                                                    <option value="<?php echo htmlspecialchars($p['name']); ?>"><?php echo htmlspecialchars($p['name']); ?></option>
+                                                <?php endif; ?>
+                                            <?php endforeach; ?>
+                                        </optgroup>
                                     <?php endif; ?>
                                 </select>
                             </div>
@@ -377,7 +440,12 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
             </div>
 
             <div class="panel">
-                <div class="panel-title"><i class="fas fa-list" style="color: var(--agency-color);"></i> Active Dispatches</div>
+                <div class="panel-title">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <i class="fas fa-list" style="color: var(--agency-color);"></i> Active Dispatches
+                        <button onclick="window.location.reload();" style="background:transparent; border:none; color:var(--text-muted); cursor:pointer; margin-left: 10px;" title="Refresh Dispatch List"><i class="fas fa-sync-alt"></i></button>
+                    </div>
+                </div>
                 
                 <div style="overflow-x: auto;">
                     <table class="data-table">
@@ -414,16 +482,75 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
                                     <div style="font-weight: bold; color: var(--text-main);"><i class="fas <?php echo $ui_icon_fleet; ?>" style="color: var(--agency-color); margin-right: 5px;"></i><?php echo htmlspecialchars($inc['assigned_unit']); ?></div>
                                     <div style="font-size: 12px; color: var(--text-muted);"><i class="fas fa-user" style="margin-right: 5px;"></i><?php echo htmlspecialchars($inc['assigned_personnel'] ?? 'Unknown'); ?></div>
                                 </td>
-                                <td><span class="badge badge-red" style="animation: pulse 2s infinite;">Code 3 - En Route</span></td>
+                                
+                                <td>
+                                    <?php if ($inc['status'] === 'Clearance Requested'): ?>
+                                        <span class="badge badge-yellow" style="animation: pulse 1.5s infinite;"><i class="fas fa-exclamation-triangle"></i> CLEARANCE PENDING</span>
+                                    <?php else: ?>
+                                        <span class="badge badge-red" style="animation: pulse 2s infinite;">Code 3 - En Route</span>
+                                    <?php endif; ?>
+                                </td>
+
                                 <td style="text-align: right;">
                                     <form action="dispatch.php" method="POST">
                                         <input type="hidden" name="action" value="resolve_incident">
                                         <input type="hidden" name="incident_id" value="<?php echo $inc['id']; ?>">
                                         <input type="hidden" name="assigned_unit" value="<?php echo $inc['assigned_unit']; ?>">
                                         <input type="hidden" name="assigned_personnel" value="<?php echo $inc['assigned_personnel']; ?>">
-                                        <button type="submit" class="btn-resolve" onclick="return confirm('Clear this incident? The unit and personnel will return to Available status.');">Mark Resolved</button>
+                                        
+                                        <?php if ($inc['status'] === 'Clearance Requested'): ?>
+                                            <button type="submit" class="btn-approve" onclick="return confirm('Approve clearance and free this unit?');">
+                                                <i class="fas fa-check-circle"></i> Approve Clearance
+                                            </button>
+                                        <?php else: ?>
+                                            <button type="submit" class="btn-resolve" onclick="return confirm('Force clear this incident? The unit and personnel will return to Available status.');">
+                                                Force Resolve
+                                            </button>
+                                        <?php endif; ?>
                                     </form>
                                 </td>
+                            </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-title"><i class="fas fa-history" style="color: var(--text-muted);"></i> Dispatch History Archive</div>
+                
+                <div style="overflow-x: auto;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Incident Time</th>
+                                <th>Type & Severity</th>
+                                <th>Location & Coordinates</th>
+                                <th>Assigned Unit & Personnel</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if(empty($dispatch_history)): ?>
+                                <tr><td colspan="5" style="text-align:center; padding: 20px; color: var(--text-muted);">No history records found.</td></tr>
+                            <?php endif; ?>
+
+                            <?php foreach($dispatch_history as $hist): ?>
+                            <tr>
+                                <td style="font-family: monospace; color: var(--text-muted);"><i class="far fa-clock"></i> <?php echo date('M d, H:i:s', strtotime($hist['created_at'])); ?></td>
+                                <td>
+                                    <div style="color: #fff; font-weight: 500;"><?php echo htmlspecialchars($hist['incident_type']); ?></div>
+                                    <div style="font-size: 11px; color: var(--text-muted);"><?php echo htmlspecialchars($hist['severity']); ?></div>
+                                </td>
+                                <td>
+                                    <div style="color: var(--text-main);"><?php echo htmlspecialchars($hist['location_desc']); ?></div>
+                                    <div style="font-family: monospace; font-size: 11px; color: var(--text-muted);"><i class="fas fa-map-marker-alt"></i> <?php echo $hist['lat'] . ", " . $hist['lng']; ?></div>
+                                </td>
+                                <td>
+                                    <div style="font-weight: bold; color: var(--text-main);"><i class="fas <?php echo $ui_icon_fleet; ?>" style="color: var(--text-muted); margin-right: 5px;"></i><?php echo htmlspecialchars($hist['assigned_unit']); ?></div>
+                                    <div style="font-size: 12px; color: var(--text-muted);"><i class="fas fa-user" style="margin-right: 5px;"></i><?php echo htmlspecialchars($hist['assigned_personnel'] ?? 'Unknown'); ?></div>
+                                </td>
+                                <td><span class="badge badge-gray"><i class="fas fa-check-circle" style="margin-right: 4px;"></i> RESOLVED</span></td>
                             </tr>
                             <?php endforeach; ?>
                         </tbody>
@@ -478,9 +605,26 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
             }, 800);
         }
 
-        // Event 1: Click Map to drop pin
+        // NEW: Event 1 - Click Map to drop pin AND auto-fill location
         map.on('click', function(e) {
-            setPinAndCoordinates(e.latlng.lat, e.latlng.lng);
+            let lat = e.latlng.lat;
+            let lng = e.latlng.lng;
+            setPinAndCoordinates(lat, lng);
+
+            // Reverse Geocoding (Getting address from coordinates)
+            searchInput.value = "Fetching location from satellite...";
+            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data && data.display_name) {
+                        searchInput.value = data.display_name.split(',').slice(0, 3).join(', '); 
+                    } else {
+                        searchInput.value = `Map Coordinates: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+                    }
+                })
+                .catch(error => {
+                    searchInput.value = `Map Coordinate Target: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+                });
         });
 
         // Event 2: Geocoding Search
@@ -517,14 +661,18 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
 
         // Plot existing active incidents on the map
         <?php foreach($active_incidents as $inc): ?>
+            <?php 
+                // Determine marker color based on status
+                $markerColor = ($inc['status'] === 'Clearance Requested') ? 'var(--warning-yellow)' : 'var(--neon-red)'; 
+            ?>
             var incIcon = L.divIcon({
                 className: '',
-                html: '<div style="background: var(--neon-red); width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 10px var(--neon-red); animation: pulse 1s infinite;"></div>',
+                html: '<div style="background: <?php echo $markerColor; ?>; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 10px <?php echo $markerColor; ?>; animation: pulse 1s infinite;"></div>',
                 iconSize: [14, 14], iconAnchor: [7, 7]
             });
             L.marker([<?php echo $inc['lat']; ?>, <?php echo $inc['lng']; ?>], {icon: incIcon})
              .addTo(map)
-             .bindPopup("<b><?php echo htmlspecialchars($inc['incident_type']); ?></b><br>Unit: <?php echo htmlspecialchars($inc['assigned_unit']); ?>");
+             .bindPopup("<b><?php echo htmlspecialchars($inc['incident_type']); ?></b><br>Unit: <?php echo htmlspecialchars($inc['assigned_unit']); ?><br>Status: <?php echo $inc['status']; ?>");
         <?php endforeach; ?>
     </script>
 

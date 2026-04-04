@@ -84,8 +84,9 @@ if (isset($_GET['delete_user_id'])) {
     $del_id = intval($_GET['delete_user_id']);
     $mysqli->query("DELETE FROM Personnel WHERE user_id = $del_id");
     $mysqli->query("DELETE FROM Vehicles WHERE user_id = $del_id");
+    $mysqli->query("DELETE FROM Incidents WHERE user_id = $del_id"); // Added Incident Deletion
     $mysqli->query("DELETE FROM Users WHERE id = $del_id");
-    $message = "<div class='alert success'>Agency #$del_id and all its fleet/personnel completely deleted.</div>";
+    $message = "<div class='alert success'>Agency #$del_id and all its fleet, personnel, and dispatches completely deleted.</div>";
 }
 if (isset($_GET['delete_person_id'])) {
     $del_id = intval($_GET['delete_person_id']);
@@ -96,6 +97,11 @@ if (isset($_GET['delete_vehicle_id'])) {
     $del_id = intval($_GET['delete_vehicle_id']);
     $mysqli->query("DELETE FROM Vehicles WHERE id = $del_id");
     $message = "<div class='alert success'>Vehicle record deleted.</div>";
+}
+if (isset($_GET['delete_incident_id'])) {
+    $del_id = intval($_GET['delete_incident_id']);
+    $mysqli->query("DELETE FROM Incidents WHERE id = $del_id");
+    $message = "<div class='alert success'>Dispatch record permanently deleted.</div>";
 }
 
 // ---------------------------------------------------------
@@ -119,6 +125,10 @@ if ($result) {
         
         $v_res = $mysqli->query("SELECT * FROM Vehicles WHERE user_id = " . $row['id']);
         $row['vehicles'] = $v_res ? $v_res->fetch_all(MYSQLI_ASSOC) : [];
+
+        // Fetch incidents for this user
+        $i_res = $mysqli->query("SELECT * FROM Incidents WHERE user_id = " . $row['id'] . " ORDER BY created_at DESC");
+        $row['incidents'] = $i_res ? $i_res->fetch_all(MYSQLI_ASSOC) : [];
 
         $users_by_dept[$dept][] = $row;
     }
@@ -169,6 +179,7 @@ if ($result) {
         .sub-tables-container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0; }
         .sub-table-wrapper { background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 15px; }
         .sub-table-wrapper h4 { margin: 0 0 15px 0; font-size: 15px; color: #0f172a; border-bottom: 2px solid #e2e8f0; padding-bottom: 5px; }
+        .sub-table-wrapper.full-width { grid-column: 1 / -1; }
         
         table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
         th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8f0; font-size: 12px; }
@@ -178,6 +189,11 @@ if ($result) {
 
         .add-mini-form { display: flex; gap: 10px; }
         .add-mini-form input { flex: 1; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12px; }
+
+        .status-badge { padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; }
+        .status-active { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+        .status-pending { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
+        .status-resolved { background: #d1fae5; color: #047857; border: 1px solid #6ee7b7; }
     </style>
 </head>
 <body>
@@ -248,17 +264,19 @@ if ($result) {
                             
                             <div class="sub-table-wrapper">
                                 <h4>👨‍✈️ Personnel Roster (<?php echo count($u['personnel']); ?>)</h4>
-                                <table>
-                                    <tr><th>Name</th><th>RFID</th><th>Unit</th><th></th></tr>
-                                    <?php foreach($u['personnel'] as $p): ?>
-                                        <tr>
-                                            <td><?php echo htmlspecialchars($p['name']); ?></td>
-                                            <td><?php echo htmlspecialchars($p['rfid']); ?></td>
-                                            <td><?php echo htmlspecialchars($p['unit']); ?></td>
-                                            <td style="text-align: right;"><a href="?delete_person_id=<?php echo $p['id']; ?>" class="del-link" title="Delete">×</a></td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                </table>
+                                <div style="max-height: 250px; overflow-y: auto;">
+                                    <table>
+                                        <tr><th>Name</th><th>RFID</th><th>Status</th><th></th></tr>
+                                        <?php foreach($u['personnel'] as $p): ?>
+                                            <tr>
+                                                <td><?php echo htmlspecialchars($p['name']); ?></td>
+                                                <td><?php echo htmlspecialchars($p['rfid']); ?></td>
+                                                <td><?php echo htmlspecialchars($p['status']); ?></td>
+                                                <td style="text-align: right;"><a href="?delete_person_id=<?php echo $p['id']; ?>" class="del-link" title="Delete">×</a></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </table>
+                                </div>
                                 
                                 <form method="POST" action="db_admin_panel.php" class="add-mini-form">
                                     <input type="hidden" name="action" value="add_personnel">
@@ -272,17 +290,19 @@ if ($result) {
 
                             <div class="sub-table-wrapper">
                                 <h4>🚑 Fleet Vehicles (<?php echo count($u['vehicles']); ?>)</h4>
-                                <table>
-                                    <tr><th>Callsign</th><th>Type</th><th>Registration</th><th></th></tr>
-                                    <?php foreach($u['vehicles'] as $v): ?>
-                                        <tr>
-                                            <td><?php echo htmlspecialchars($v['callsign']); ?></td>
-                                            <td><?php echo htmlspecialchars($v['type']); ?></td>
-                                            <td><?php echo htmlspecialchars($v['reg']); ?></td>
-                                            <td style="text-align: right;"><a href="?delete_vehicle_id=<?php echo $v['id']; ?>" class="del-link" title="Delete">×</a></td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                </table>
+                                <div style="max-height: 250px; overflow-y: auto;">
+                                    <table>
+                                        <tr><th>Callsign</th><th>Type</th><th>Status</th><th></th></tr>
+                                        <?php foreach($u['vehicles'] as $v): ?>
+                                            <tr>
+                                                <td><?php echo htmlspecialchars($v['callsign']); ?></td>
+                                                <td><?php echo htmlspecialchars($v['type']); ?></td>
+                                                <td><?php echo htmlspecialchars($v['status']); ?></td>
+                                                <td style="text-align: right;"><a href="?delete_vehicle_id=<?php echo $v['id']; ?>" class="del-link" title="Delete">×</a></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </table>
+                                </div>
                                 
                                 <form method="POST" action="db_admin_panel.php" class="add-mini-form">
                                     <input type="hidden" name="action" value="add_vehicle">
@@ -292,6 +312,55 @@ if ($result) {
                                     <input type="text" name="reg" placeholder="Reg No">
                                     <button type="submit" class="btn btn-add" style="margin: 0;">Add</button>
                                 </form>
+                            </div>
+
+                            <div class="sub-table-wrapper full-width">
+                                <h4>🚨 Incident Records / Dispatches (<?php echo count($u['incidents']); ?>)</h4>
+                                <div style="max-height: 300px; overflow-y: auto; overflow-x: auto;">
+                                    <table>
+                                        <tr>
+                                            <th>ID</th>
+                                            <th>Timestamp</th>
+                                            <th>Caller / Reporter</th>
+                                            <th>Type & Severity</th>
+                                            <th>Target Location</th>
+                                            <th>Assigned Resources</th>
+                                            <th>DB Status</th>
+                                            <th></th>
+                                        </tr>
+                                        <?php foreach($u['incidents'] as $inc): ?>
+                                            <tr>
+                                                <td style="font-family: monospace; color: #64748b;">#<?php echo $inc['id']; ?></td>
+                                                <td style="font-size: 11px;"><?php echo $inc['created_at']; ?></td>
+                                                <td style="font-weight: bold;"><?php echo htmlspecialchars($inc['caller_name']); ?></td>
+                                                <td>
+                                                    <?php echo htmlspecialchars($inc['incident_type']); ?><br>
+                                                    <span style="font-size: 10px; color: #ef4444;"><?php echo htmlspecialchars($inc['severity']); ?></span>
+                                                </td>
+                                                <td>
+                                                    <?php echo htmlspecialchars($inc['location_desc']); ?><br>
+                                                    <span style="font-size: 10px; font-family: monospace;"><?php echo $inc['lat']; ?>, <?php echo $inc['lng']; ?></span>
+                                                </td>
+                                                <td>
+                                                    <strong><?php echo htmlspecialchars($inc['assigned_unit']); ?></strong><br>
+                                                    <span style="font-size: 11px; color: #475569;"><i class="fas fa-user"></i> <?php echo htmlspecialchars($inc['assigned_personnel']); ?></span>
+                                                </td>
+                                                <td>
+                                                    <?php 
+                                                        $statClass = 'status-resolved';
+                                                        if ($inc['status'] === 'Active') $statClass = 'status-active';
+                                                        if ($inc['status'] === 'Clearance Requested') $statClass = 'status-pending';
+                                                    ?>
+                                                    <span class="status-badge <?php echo $statClass; ?>"><?php echo htmlspecialchars($inc['status']); ?></span>
+                                                </td>
+                                                <td style="text-align: right;"><a href="?delete_incident_id=<?php echo $inc['id']; ?>" class="del-link" title="Delete Permanent Record" onclick="return confirm('Delete this record permanently from the database?');">×</a></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                        <?php if(empty($u['incidents'])): ?>
+                                            <tr><td colspan="8" style="text-align:center; color: #94a3b8; font-style:italic; padding: 20px;">No incidents recorded for this agency yet.</td></tr>
+                                        <?php endif; ?>
+                                    </table>
+                                </div>
                             </div>
 
                         </div> </div> <?php endforeach; ?>

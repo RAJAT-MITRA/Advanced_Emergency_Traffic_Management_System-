@@ -106,17 +106,9 @@ body {
     gap: 16px; 
     overflow-x: auto; 
     padding-bottom: 16px; 
-    scroll-behavior: smooth; 
-    
-    /* FIX: Force wrapper to stretch the full width of the panel */
     width: 100%; 
-    min-width: 100%;
-}
-
-/* FIX: Invisible spacer so the last card doesn't hit the absolute edge */
-.call-logs-wrapper::after {
-    content: '';
-    min-width: 1px; 
+    -webkit-overflow-scrolling: touch;
+    align-items: stretch; /* Ensures all cards have the same height */
 }
 
 .call-logs-wrapper::-webkit-scrollbar { height: 8px; }
@@ -124,18 +116,8 @@ body {
 .call-logs-wrapper::-webkit-scrollbar-thumb { background: #475569; border-radius: 10px; transition: 0.3s; }
 .call-logs-wrapper::-webkit-scrollbar-thumb:hover { background: var(--success-green); }
 
-.caller-log { 
-    flex: 0 0 320px; 
-    min-width: 320px; 
-    display: flex; 
-    align-items: flex-start; 
-    gap: 15px; 
-    background: rgba(0,0,0,0.3); 
-    padding: 18px; 
-    border-radius: 12px; 
-    border: 1px solid var(--border-color); 
-    transition: transform 0.2s, background 0.2s, border-color 0.2s; 
-}
+.caller-log { flex: 1 0 300px; display: flex; align-items: flex-start; gap: 15px; background: rgba(0,0,0,0.3); padding: 18px; border-radius: 12px; border: 1px solid var(--border-color); transition: 0.2s; }
+
 .caller-log:hover { background: rgba(255,255,255,0.05); transform: translateY(-3px); border-color: rgba(16, 185, 129, 0.3); }
 .caller-img { width: 50px; height: 50px; border-radius: 8px; object-fit: cover; background: #334155; }
 .caller-info h4 { font-size: 15px; color: #fff; margin-bottom: 4px; letter-spacing: 0.3px; }
