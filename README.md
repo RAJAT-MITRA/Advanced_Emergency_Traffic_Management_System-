@@ -1,53 +1,55 @@
+# AETMS: Advance Emergency Traffic Management System 🚨
 
-# 🚑 Advance Emergency Traffic Management System (AETMS) 🚦
-*Securing the Right of Way. Saving Critical Seconds.*
+AETMS is a comprehensive, real-time SaaS command center and onboard vehicle system designed to optimize emergency response times. It bridges the gap between HQ Dispatchers and First Responders (Police, Fire, EMS) by providing live telemetry, computer-aided dispatch (CAD), and automated traffic light preemption.
 
-## 📌 Overview
-The **Advance Emergency Traffic Management System (AETMS)** is an integrated smart-city IoT and web solution designed to eliminate emergency response delays caused by urban traffic congestion. By utilizing long-range LoRa networks and real-time telemetry, AETMS dynamically preempts traffic signals—safely flushing cross-traffic and locking a green corridor *before* an emergency vehicle arrives at an intersection. 
+## 🌟 Key Features
 
-This repository contains the **Central Command System (CCS)** web platform, serving as a B2B landing page, lead-generation tool, and secure registration portal for hospital and government fleets.
+* **Global Command Dashboard:** Real-time metrics, analytics (Chart.js), and a live map showing fleet positions and perimeter traffic.
+* **CAD Dispatch Console:** * Interactive tactical map with reverse geocoding (OpenStreetMap/Nominatim).
+  * Automated fleet and personnel assignment based on availability.
+  * Department-specific incident types and virtual backup units (e.g., SWAT, Medevac).
+* **Live Fleet Tracking:** Real-time vehicle positions updated seamlessly via REST API.
+* **Master Database Management:** Full CRUD operations for managing agencies, vehicles, and personnel records.
+* **Onboard Mobile Data Terminal (MDT):** A standalone Python desktop application for vehicles featuring:
+  * Live GPS routing (OSRM API) to the target incident.
+  * Automated background polling for new dispatches.
+  * Proximity-based traffic light preemption (requests green lights automatically when within 400m of an intersection).
 
-## ✨ Key Features
-* **Preemptive Signal Override:** Coordinates with roadside nodes to temporarily switch traffic lights into "Emergency Mode," guaranteeing zero red-light stops.
-* **Modern B2B Web Portal:** A fully responsive, dark-themed command center interface featuring glassmorphism, scroll-reveal animations, and interactive capability sliders.
-* **Secure Fleet Registration:** Multi-step PHP backend system for registering new administrative nodes, driver details, and vehicle telemetry.
-* **Database Management:** Uses prepared SQL statements to securely log partner inquiries, driver authentication (RFID/VUID), and fleet records.
-* **Data-Driven Impact:** Engineered to reduce average emergency response times by up to 40% and mitigate intersection T-bone collisions.
+## 🛠️ Technology Stack
 
-## 🏗️ System Architecture
-The complete AETMS ecosystem operates on a highly resilient V2I (Vehicle-to-Infrastructure) network:
-1. **Emergency Vehicle Onboard Module (EVOM):** Installed directly into the fleet. Features Neo78N GPS tracking, RFID driver authentication, and an HC-12 LoRa Transceiver to broadcast priority status.
-2. **Intersection Nodes (IN):** Roadside infrastructure powered by Raspberry Pi and Arduino. Detects approaching EVOMs, triggers physical high-intensity Blue LED alerts, and safely overrides local traffic light cycles.
-3. **Central Command System (CCS):** The nerve center (this repository). Processes inquiries, registers nodes, and manages the administrative databases.
+**Web Application (HQ Command Center):**
+* **Backend:** PHP 8+, MySQL
+* **Frontend:** HTML5, CSS3, JavaScript
+* **Mapping & Visuals:** Leaflet.js, Chart.js, FontAwesome
 
-## 💻 Tech Stack
-* **Frontend:** HTML5, CSS3, Vanilla JavaScript (Intersection Observers, Custom Carousels)
-* **Backend:** PHP
-* **Database:** MySQL
-* **Hardware/IoT Core:** Raspberry Pi 3B+, Arduino Nano, HC-12 LoRa modules, Neo78N GPS (Logic detailed in technical writeups).
+**Vehicle Terminal (MDT):**
+* **Core:** Python 3.10+
+* **UI Framework:** PyQt5, PyQtWebEngine
+* **APIs:** OSRM (Routing), Requests
 
-## 🚀 Setup & Installation (Local Server)
-To run the Central Command System web portal locally, you will need a server environment like **XAMPP**.
+## ⚙️ Installation & Setup
 
-1. **Clone the Repository:**
-   ```bash
-   git clone https://github.com/your-username/AETMS.git
-   ```
-2. **Move to Server Directory:**
-   Move the `AETMS` folder into your XAMPP `htdocs` directory (e.g., `C:\xampp\htdocs\aetms`).
-3. **Database Setup:**
-   * Open the XAMPP Control Panel and start **Apache** and **MySQL**.
-   * Navigate to `http://localhost/phpmyadmin` in your web browser.
-   * Create a new database named **`aenamts`**.
-   * Import the provided SQL structure to generate the required tables (`AdminDetails`, `DriverDetails`, `VehicleDetails`, `Login`, `PartnerInquiries`).
-4. **Launch the Platform:**
-   * Open your browser and navigate to `http://localhost/aetms/index.php`.
+### 1. Web Dashboard Setup
+1. Clone this repository into your local web server environment (e.g., `E:\Apps\XAAMP\htdocs\aetms`).
+2. Start **Apache** and **MySQL** via your XAMPP/WAMP control panel.
+3. Open `phpMyAdmin` and create a database named `aenamts`.
+4. The PHP scripts are designed to auto-create their required tables (`Incidents`, `Vehicles`, `Personnel`, `Users`) upon first load.
+5. Navigate to `http://localhost/aetms/gateway.php` to log in.
 
-## 🤝 The Architects
-Developed by the **Risers Community** at **JIS College of Engineering**, pioneering smart-city solutions for modern urban challenges.
+### 2. Python MDT Setup
+To run the vehicle terminal simulator, you need to set up a Python virtual environment.
 
-* **System Architect:** Rajat Mitra
-* **Hardware Lead:** Roshan Kumar Yadav
-* **Routing Algorithms:** Sagar Shaw
-* **Backend Development:** Bittu Roy
-* **Infrastructure:** Ayan Sarkar
+Open your terminal in the project root directory and run:
+
+```bash
+# Create the virtual environment
+python -m venv venv
+
+# Activate the virtual environment
+# On Windows:
+venv\Scripts\activate
+# On Mac/Linux:
+source venv/bin/activate
+
+# Install required dependencies
+pip install PyQt5 PyQtWebEngine requests folium

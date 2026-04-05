@@ -1,2 +1,43 @@
-/images
+# Python Virtual Environment
+venv/
+env/
+ENV/
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# OS Generated Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# IDE & Editor Settings
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Composer (if you ever add PHP packages later)
+vendor/
+
+# Database dumps (optional: prevents accidentally pushing huge data backups)
+*.sql.gz
+*.sqlite
+*.db
 /uploads
+/images
+helloworld.txt
+
+# Environment Variables (for future use if you extract your DB passwords)
+.env

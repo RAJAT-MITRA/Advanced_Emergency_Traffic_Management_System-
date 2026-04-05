@@ -75,21 +75,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // ---------------------------------------------------------
 $active_service = $_SESSION['mdt_service'] ?? $hq_service_type;
 
+// STARTING LOCATION: JIS College of Engineering, Kalyani
+$default_lat = 22.959697; 
+$default_lng = 88.447344;
+
 if (strpos($active_service, 'Law Enforcement') !== false) {
     $ui_icon_main = 'fa-shield-halved';
     $ui_color = '#0ea5e9';
     $ui_glow = 'rgba(14, 165, 233, 0.4)';
-    $default_lat = 22.9750; $default_lng = 88.4340;
 } elseif (strpos($active_service, 'Fire') !== false) {
     $ui_icon_main = 'fa-fire-extinguisher';
     $ui_color = '#f59e0b'; 
     $ui_glow = 'rgba(245, 158, 11, 0.4)';
-    $default_lat = 22.9784; $default_lng = 88.4336;
 } else {
     $ui_icon_main = 'fa-truck-medical';
     $ui_color = '#ef4444';
     $ui_glow = 'rgba(239, 68, 68, 0.4)';
-    $default_lat = 22.9920; $default_lng = 88.4480;
 }
 
 // ---------------------------------------------------------
@@ -418,7 +419,7 @@ if ($incident) {
             // Clock
             setInterval(() => { const now = new Date(); document.getElementById('clock').innerText = now.toTimeString().split(' ')[0]; }, 1000);
 
-            // Map
+            // Map Initialization
             const darkTilesUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
             var map = L.map('mdtMap', { zoomControl: false, attributionControl: false }).setView([<?php echo $default_lat; ?>, <?php echo $default_lng; ?>], 14);
             L.tileLayer(darkTilesUrl, { maxZoom: 19 }).addTo(map);
@@ -430,17 +431,48 @@ if ($incident) {
                     <?php endif; ?>
                 };
 
+                // HQ Marker (JIS College of Engineering)
+                var hqLat = <?php echo $default_lat; ?>;
+                var hqLng = <?php echo $default_lng; ?>;
                 var hqIcon = L.divIcon({ className: '', html: '<div style="color:var(--text-muted); font-size:24px; filter: drop-shadow(0 0 5px rgba(255,255,255,0.2));"><i class="fas fa-building"></i></div>', iconSize: [24,24] });
-                L.marker([<?php echo $default_lat; ?>, <?php echo $default_lng; ?>], {icon: hqIcon}).addTo(map);
+                L.marker([hqLat, hqLng], {icon: hqIcon}).addTo(map).bindPopup('JIS College of Engineering (Base)');
 
+                // Target Marker
+                var targetLat = <?php echo $incident['lat']; ?>;
+                var targetLng = <?php echo $incident['lng']; ?>;
                 var targetIcon = L.divIcon({ className: '', html: '<div style="color:var(--neon-red); font-size:40px; filter: drop-shadow(0 0 15px red); animation: blink 1s infinite;"><i class="fas fa-map-marker-alt"></i></div>', iconSize: [40,40], iconAnchor: [20,40] });
-                var targetCoords = [<?php echo $incident['lat']; ?>, <?php echo $incident['lng']; ?>];
-                L.marker(targetCoords, {icon: targetIcon}).addTo(map);
+                L.marker([targetLat, targetLng], {icon: targetIcon}).addTo(map);
 
-                var routeLine = L.polyline([[<?php echo $default_lat; ?>, <?php echo $default_lng; ?>], targetCoords], {color: 'var(--agency-color)', weight: 4, dashArray: '10, 15', opacity: 0.8}).addTo(map);
-                
-                // Standard fitBounds without extreme padding, since the map has its own clean container now!
-                map.fitBounds(routeLine.getBounds(), { padding: [50, 50] });
+                // FETCH EXACT ROAD ROUTE FROM OSRM
+                var osrmUrl = `https://router.project-osrm.org/route/v1/driving/${hqLng},${hqLat};${targetLng},${targetLat}?geometries=geojson`;
+
+                fetch(osrmUrl)
+                    .then(response => response.json())
+                    .then(data => {
+                        if(data.routes && data.routes.length > 0) {
+                            var coords = data.routes[0].geometry.coordinates;
+                            // OSRM returns [longitude, latitude], Leaflet expects [latitude, longitude]
+                            var latLngs = coords.map(c => [c[1], c[0]]);
+                            
+                            // Draw the physical road route
+                            var routeLine = L.polyline(latLngs, {
+                                color: 'var(--agency-color)', 
+                                weight: 6, 
+                                opacity: 0.8,
+                                shadowColor: '#000',
+                                shadowBlur: 10
+                            }).addTo(map);
+                            
+                            // Adjust map to perfectly frame the route
+                            map.fitBounds(routeLine.getBounds(), { padding: [50, 50] });
+                        }
+                    })
+                    .catch(err => {
+                        console.error("OSRM Routing Error: ", err);
+                        // Fallback to straight line if network drops
+                        var fallbackLine = L.polyline([[hqLat, hqLng], [targetLat, targetLng]], {color: 'var(--agency-color)', weight: 4, dashArray: '10, 15', opacity: 0.8}).addTo(map);
+                        map.fitBounds(fallbackLine.getBounds(), { padding: [50, 50] });
+                    });
 
             <?php else: ?>
                 // Auto-Polling on Standby
