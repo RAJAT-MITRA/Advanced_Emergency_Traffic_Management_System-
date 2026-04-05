@@ -48,13 +48,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $unit = $_SESSION['mdt_unit'];
             $inc_id = intval($_POST['incident_id']);
             
-            // Update physical DB vehicle
             $stmt = $mysqli->prepare("UPDATE Vehicles SET status = 'On Scene' WHERE callsign = ? AND user_id = ?");
             $stmt->bind_param("si", $unit, $user_id);
             $stmt->execute();
             $stmt->close();
             
-            // Track locally for Virtual Units
             $_SESSION['on_scene_ids'][] = $inc_id;
 
             header("Location: mdt_view.php");
@@ -119,7 +117,6 @@ if ($mdt_unit) {
     if ($res) { while ($row = $res->fetch_assoc()) { $all_vehicles[] = $row; } }
 }
 
-// Check if Unit is officially On Scene (DB check + Virtual check)
 $is_on_scene = false;
 if ($incident) {
     $is_on_scene = ($vehicle_status === 'On Scene' || in_array($incident['id'], $_SESSION['on_scene_ids']));
@@ -162,37 +159,33 @@ if ($incident) {
             flex-direction: column; 
             overflow: hidden;
             user-select: none;
+            -webkit-user-select: none;
         }
 
         /* --- SETUP SCREEN --- */
         .setup-screen { display: flex; align-items: center; justify-content: center; height: 100%; background: radial-gradient(circle at center, #0f172a, #020617); position: relative; z-index: 2000; }
-        .setup-box { background: var(--glass-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); padding: 50px; border-radius: 24px; border: 1px solid var(--glass-border); text-align: center; width: 450px; box-shadow: 0 25px 50px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.05); }
-        .setup-box select { width: 100%; padding: 16px; margin: 8px 0 24px 0; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid var(--glass-border); font-size: 15px; font-family: 'Outfit'; outline: none; cursor: pointer; border-radius: 12px; transition: 0.3s; }
+        .setup-box { background: var(--glass-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); padding: 40px; border-radius: 20px; border: 1px solid var(--glass-border); text-align: center; width: 90%; max-width: 450px; box-shadow: 0 25px 50px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.05); }
+        .setup-box select { width: 100%; padding: 14px; margin: 8px 0 20px 0; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid var(--glass-border); font-size: 15px; font-family: 'Outfit'; outline: none; cursor: pointer; border-radius: 12px; }
         .setup-box select:focus { border-color: var(--agency-color); box-shadow: 0 0 15px var(--agency-glow); }
         .setup-box label { font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; display: block; text-align: left; }
-        .setup-btn { background: linear-gradient(135deg, var(--agency-color), #000); color: #fff; border: 1px solid var(--agency-color); padding: 18px; width: 100%; font-size: 16px; font-weight: 700; cursor: pointer; text-transform: uppercase; border-radius: 12px; letter-spacing: 2px; transition: 0.3s; box-shadow: 0 10px 20px var(--agency-glow); }
-        .setup-btn:disabled { opacity: 0.3; cursor: not-allowed; box-shadow: none; filter: grayscale(1); }
+        .setup-btn { background: linear-gradient(135deg, var(--agency-color), #000); color: #fff; border: 1px solid var(--agency-color); padding: 16px; width: 100%; font-size: 16px; font-weight: 700; cursor: pointer; text-transform: uppercase; border-radius: 12px; letter-spacing: 2px; }
+        .setup-btn:disabled { opacity: 0.3; cursor: not-allowed; border-color: transparent; }
 
-        /* --- MDT HUD LAYOUT (SIDE BY SIDE FIXED) --- */
+        /* --- MDT HUD LAYOUT --- */
         .mdt-wrapper { display: flex; width: 100%; height: 100%; }
         
-        /* SIDEBAR PANEL */
-        .hud-sidebar { width: 420px; height: 100%; display: flex; flex-direction: column; background: var(--glass-bg); border-right: 1px solid var(--glass-border); z-index: 10; box-shadow: 15px 0 30px rgba(0,0,0,0.6); }
-        
-        /* MAP AREA */
-        .hud-map-area { flex: 1; position: relative; height: 100%; background: #0f172a; }
+        /* SLIM SIDEBAR (NARROWED) */
+        .hud-sidebar { width: 260px; height: 100%; display: flex; flex-direction: column; background: var(--glass-bg); border-right: 1px solid var(--glass-border); z-index: 10; box-shadow: 10px 0 25px rgba(0,0,0,0.6); }
+        .hud-map-area { flex: 1; position: relative; height: 100%; background: #000; }
         #mdtMap { width: 100%; height: 100%; }
 
-        /* --- SIDEBAR HEADER --- */
-        .sidebar-header { padding: 25px; border-bottom: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 15px; background: rgba(0,0,0,0.3); }
-        
+        .sidebar-header { padding: 15px; border-bottom: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.3); }
         .header-top-row { display: flex; justify-content: space-between; align-items: center; }
-        .unit-id { font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 700; letter-spacing: 1px; color: #fff; display: flex; align-items: center; gap: 10px; }
-        .clock-pill { font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 700; color: var(--agency-color); }
+        .unit-id { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 900; color: #fff; display: flex; align-items: center; gap: 6px; }
+        .clock-pill { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; color: var(--agency-color); }
 
-        .status-pill { display: inline-flex; align-items: center; gap: 12px; padding: 10px 20px; border-radius: 50px; background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); width: fit-content; }
-        
-        .pulse-ring { position: relative; width: 12px; height: 12px; }
+        .status-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 50px; background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); width: fit-content; }
+        .pulse-ring { position: relative; width: 10px; height: 10px; }
         .pulse-ring::before { content: ''; position: absolute; width: 100%; height: 100%; background: inherit; border-radius: 50%; z-index: 2; }
         .pulse-ring::after { content: ''; position: absolute; width: 100%; height: 100%; background: inherit; border-radius: 50%; z-index: 1; animation: pulseOut 2s infinite; }
         @keyframes pulseOut { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(3); opacity: 0; } }
@@ -201,58 +194,65 @@ if ($incident) {
         .state-active .pulse-ring { background: var(--neon-red); }
         .state-waiting .pulse-ring { background: var(--neon-yellow); }
 
-        .unit-status { font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; }
+        .unit-status { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; }
         .state-standby .unit-status { color: var(--text-muted); }
         .state-active .unit-status { color: var(--neon-red); text-shadow: 0 0 10px rgba(255,59,59,0.5); }
         .state-waiting .unit-status { color: var(--neon-yellow); }
 
-        /* --- MISSION DETAILS --- */
-        .sidebar-content { flex: 1; padding: 25px; overflow-y: auto; }
-        
-        .data-block { margin-bottom: 25px; }
-        .data-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; letter-spacing: 1.5px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
-        .data-value { font-size: 24px; font-weight: 700; line-height: 1.3; color: #fff; }
+        .sidebar-content { flex: 1; padding: 15px; overflow-y: auto; }
+        .data-block { margin-bottom: 15px; }
+        .data-label { font-size: 9px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; letter-spacing: 1px; margin-bottom: 4px; display: flex; align-items: center; gap: 4px; }
+        .data-value { font-size: 14px; font-weight: 700; line-height: 1.3; color: #fff; }
         .data-value.critical { color: var(--neon-red); }
-        .data-value.mono { font-family: 'JetBrains Mono', monospace; font-size: 16px; color: var(--agency-color); }
+        .data-value.mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--agency-color); }
 
-        /* --- ACTION PANEL --- */
-        .sidebar-actions { padding: 25px; border-top: 1px solid var(--glass-border); background: rgba(0,0,0,0.4); display: flex; flex-direction: column; gap: 15px; }
+        .sidebar-actions { padding: 15px; border-top: 1px solid var(--glass-border); background: rgba(0,0,0,0.4); display: flex; flex-direction: column; gap: 10px; }
         
-        .btn-action { width: 100%; padding: 22px; font-size: 16px; font-family: 'Outfit'; font-weight: 900; text-transform: uppercase; border: none; border-radius: 12px; cursor: pointer; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); letter-spacing: 2px; display: flex; align-items: center; justify-content: center; gap: 12px; }
-        .btn-action:active { transform: scale(0.97); }
-        
+        .btn-action { width: 100%; padding: 14px; font-size: 12px; font-family: 'Outfit'; font-weight: 900; text-transform: uppercase; border: none; border-radius: 8px; cursor: pointer; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px; }
         .btn-enroute { background: rgba(255,255,255,0.05); color: var(--text-muted); border: 1px solid rgba(255,255,255,0.1); cursor: not-allowed; }
-        .btn-onscene { background: linear-gradient(135deg, var(--neon-yellow), #d97706); color: #000; box-shadow: 0 10px 25px rgba(245, 158, 11, 0.3); border: 1px solid #fbbf24; }
-        .btn-clear { background: linear-gradient(135deg, var(--neon-green), #047857); color: #000; box-shadow: 0 10px 25px rgba(16, 185, 129, 0.3); border: 1px solid #34d399; }
+        .btn-onscene { background: linear-gradient(135deg, var(--neon-yellow), #d97706); color: #000; box-shadow: 0 8px 20px rgba(245, 158, 11, 0.3); border: 1px solid #fbbf24; }
+        .btn-clear { background: linear-gradient(135deg, var(--neon-green), #047857); color: #000; box-shadow: 0 8px 20px rgba(16, 185, 129, 0.3); border: 1px solid #34d399; }
         .btn-waiting { background: rgba(245, 158, 11, 0.1); color: var(--neon-yellow); border: 1px solid rgba(245, 158, 11, 0.3); cursor: not-allowed; animation: pulseOpacity 2s infinite; }
         @keyframes pulseOpacity { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
 
-        .btn-logout { background: transparent; border: 1px solid var(--glass-border); color: var(--text-muted); padding: 15px; font-size: 12px; border-radius: 10px; }
-        .btn-logout:hover { background: rgba(255,255,255,0.05); color: #fff; }
+        .btn-logout { background: transparent; border: 1px solid var(--glass-border); color: var(--text-muted); padding: 10px; font-size: 10px; border-radius: 8px; }
 
-        /* --- STANDBY OVERLAY (MAP AREA ONLY) --- */
-        .standby-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(2, 6, 23, 0.90); backdrop-filter: blur(8px); z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-        .standby-text { font-size: 48px; font-weight: 900; color: #fff; letter-spacing: 8px; margin: 20px 0 10px 0; }
-        .standby-sub { color: var(--agency-color); font-family: 'JetBrains Mono'; font-size: 14px; letter-spacing: 3px; display: flex; align-items: center; gap: 10px; }
+        .standby-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(2, 6, 23, 0.95); z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+        .standby-text { font-size: 28px; font-weight: 900; color: #fff; letter-spacing: 4px; margin: 15px 0 10px 0; }
+        .standby-sub { color: var(--agency-color); font-family: 'JetBrains Mono'; font-size: 12px; letter-spacing: 2px; }
+
+        /* GPS DRIVER ARROW CSS */
+        .gps-arrow {
+            color: white;
+            background: #4285F4;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            border: 4px solid #fff;
+            box-shadow: 0 0 15px rgba(66, 133, 244, 0.6);
+            transform: rotate(-45deg); 
+        }
 
         .leaflet-container { background: #020617 !important; }
         optgroup { font-weight: bold; color: var(--text-muted); background: #111; }
         option { color: #fff; background: rgba(0,0,0,0.9); }
     </style>
-</head>
-<body>
+</head><body>
 
     <?php if (!$mdt_unit): ?>
         <div class="setup-screen">
             <div class="setup-box">
-                <div style="width: 80px; height: 80px; background: rgba(255,255,255,0.05); border-radius: 20px; display: flex; align-items: center; justify-content: center; margin: 0 auto 25px auto; border: 1px solid var(--glass-border); box-shadow: 0 0 20px var(--agency-glow);">
-                    <i class="fas fa-satellite-dish" style="font-size: 35px; color: var(--agency-color);"></i>
+                <div style="width: 60px; height: 60px; background: rgba(255,255,255,0.05); border-radius: 15px; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px auto; border: 1px solid var(--glass-border); box-shadow: 0 0 20px var(--agency-glow);">
+                    <i class="fas fa-satellite-dish" style="font-size: 28px; color: var(--agency-color);"></i>
                 </div>
-                <h2 style="font-size: 28px; font-weight: 900; letter-spacing: 1px; margin-bottom: 30px;">SECURE LINK</h2>
+                <h2 style="font-size: 22px; font-weight: 900; letter-spacing: 1px; margin-bottom: 25px;">SECURE LINK</h2>
                 
                 <form method="POST">
                     <input type="hidden" name="action" value="set_unit">
-                    
                     <label>Operational Branch</label>
                     <select id="serviceSelect" name="service_type" onchange="updateUnitsDropdown()" required>
                         <option value="" disabled selected>Select Authorization Level...</option>
@@ -310,7 +310,6 @@ if ($incident) {
 
     <?php else: ?>
         <?php 
-            // Determine Visual State
             if (!$incident) { $state_class = 'state-standby'; $status_text = 'STANDBY PATROL'; }
             elseif ($incident['status'] === 'Clearance Requested') { $state_class = 'state-waiting'; $status_text = 'CLEARANCE PENDING'; }
             else { $state_class = 'state-active'; $status_text = 'PRIORITY DISPATCH'; }
@@ -319,9 +318,7 @@ if ($incident) {
         <audio id="dispatchAlarm" src="https://assets.mixkit.co/active_storage/sfx/933/933-preview.mp3" preload="auto"></audio>
 
         <div class="mdt-wrapper">
-            
             <div class="hud-sidebar">
-                
                 <div class="sidebar-header">
                     <div class="header-top-row">
                         <div class="unit-id"><i class="fas <?php echo $ui_icon_main; ?>" style="color: var(--agency-color);"></i> <?php echo htmlspecialchars($mdt_unit); ?></div>
@@ -339,64 +336,50 @@ if ($incident) {
                             <div class="data-label"><i class="fas fa-exclamation-triangle"></i> Incident Type</div>
                             <div class="data-value"><?php echo htmlspecialchars($incident['incident_type']); ?></div>
                         </div>
-                        
                         <div class="data-block">
                             <div class="data-label"><i class="fas fa-thermometer-half"></i> Threat Level</div>
                             <div class="data-value critical"><?php echo htmlspecialchars($incident['severity']); ?></div>
                         </div>
-                        
                         <div class="data-block">
-                            <div class="data-label"><i class="fas fa-map-marker-alt"></i> Routing Destination</div>
+                            <div class="data-label"><i class="fas fa-map-marker-alt"></i> Destination</div>
                             <div class="data-value"><?php echo htmlspecialchars($incident['location_desc']); ?></div>
                         </div>
-                        
-                        <div class="data-block">
-                            <div class="data-label"><i class="fas fa-satellite"></i> Target Coordinates</div>
-                            <div class="data-value mono"><?php echo $incident['lat']; ?>, <?php echo $incident['lng']; ?></div>
-                        </div>
-
                         <div class="data-block" style="margin-bottom: 0;">
-                            <div class="data-label"><i class="fas fa-user-shield"></i> Authorized Personnel</div>
-                            <div class="data-value" style="font-size: 18px; color: var(--text-muted);"><?php echo htmlspecialchars($incident['assigned_personnel'] ?? 'Unknown'); ?></div>
+                            <div class="data-label"><i class="fas fa-user-shield"></i> Auth Personnel</div>
+                            <div class="data-value" style="font-size: 13px; color: var(--text-muted);"><?php echo htmlspecialchars($incident['assigned_personnel'] ?? 'Unknown'); ?></div>
                         </div>
                     <?php else: ?>
                         <div style="height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; color: var(--glass-border); text-align: center;">
-                            <i class="fas fa-clipboard-list" style="font-size: 50px; margin-bottom: 15px;"></i>
-                            <h2 style="font-size: 18px;">NO ACTIVE DATA</h2>
+                            <i class="fas fa-clipboard-list" style="font-size: 40px; margin-bottom: 15px;"></i>
+                            <h2 style="font-size: 16px;">NO ACTIVE DATA</h2>
                         </div>
                     <?php endif; ?>
                 </div>
 
                 <div class="sidebar-actions">
                     <?php if ($incident): ?>
-                        
                         <?php if ($incident['status'] === 'Clearance Requested'): ?>
-                            <button class="btn-action btn-waiting" disabled>
-                                <i class="fas fa-hourglass-half"></i> WAITING FOR HQ...
-                            </button>
-
+                            <button class="btn-action btn-waiting" disabled><i class="fas fa-hourglass-half"></i> WAITING HQ...</button>
                         <?php elseif ($is_on_scene): ?>
                             <form id="formRequestClearance" method="POST" style="width: 100%;">
                                 <input type="hidden" name="action" value="request_clearance">
                                 <input type="hidden" name="incident_id" value="<?php echo $incident['id']; ?>">
-                                <button type="submit" class="btn-action btn-clear" onclick="return confirm('Transmit clearance request to Command?');"><i class="fas fa-check-circle"></i> TRANSMIT RESOLUTION</button>
+                                <button type="submit" class="btn-action btn-clear" onclick="return confirm('Transmit clearance request?');"><i class="fas fa-check-circle"></i> CLEARANCE</button>
                             </form>
-
                         <?php else: ?>
                             <form id="formOnScene" method="POST" style="width: 100%;">
                                 <input type="hidden" name="action" value="mark_on_scene">
                                 <input type="hidden" name="incident_id" value="<?php echo $incident['id']; ?>">
-                                <button type="submit" class="btn-action btn-onscene"><i class="fas fa-map-pin"></i> MARK ON SCENE</button>
+                                <button type="submit" class="btn-action btn-onscene"><i class="fas fa-map-pin"></i> ON SCENE</button>
                             </form>
                         <?php endif; ?>
-
                     <?php else: ?>
-                        <button class="btn-action btn-enroute" disabled>NO ASSIGNMENT</button>
+                        <button class="btn-action btn-enroute" disabled>STANDBY</button>
                     <?php endif; ?>
 
                     <form method="POST" style="width: 100%;">
                         <input type="hidden" name="action" value="clear_unit">
-                        <button type="submit" class="btn-action btn-logout"><i class="fas fa-power-off"></i> DISCONNECT TERMINAL</button>
+                        <button type="submit" class="btn-action btn-logout"><i class="fas fa-power-off"></i> LOGOUT</button>
                     </form>
                 </div>
             </div>
@@ -404,25 +387,36 @@ if ($incident) {
             <div class="hud-map-area">
                 <?php if (!$incident): ?>
                     <div class="standby-overlay">
-                        <img src="images/Aetms.png" style="height: 100px; opacity: 0.8; margin-bottom: 20px; filter: grayscale(100%) brightness(200%);">
-                        <div class="standby-text">AWAITING ORDERS</div>
-                        <div class="standby-sub"><i class="fas fa-circle-notch fa-spin"></i> UPLINK SECURE &bull; POLLING COMMAND</div>
+                        <div class="standby-text">AWAITING DISPATCH</div>
+                        <div class="standby-sub"><i class="fas fa-circle-notch fa-spin"></i> UPLINK ACTIVE</div>
                     </div>
                 <?php endif; ?>
                 <div id="mdtMap"></div>
             </div>
-
         </div>
 
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
         <script>
-            // Clock
             setInterval(() => { const now = new Date(); document.getElementById('clock').innerText = now.toTimeString().split(' ')[0]; }, 1000);
 
-            // Map Initialization
-            const darkTilesUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-            var map = L.map('mdtMap', { zoomControl: false, attributionControl: false }).setView([<?php echo $default_lat; ?>, <?php echo $default_lng; ?>], 14);
-            L.tileLayer(darkTilesUrl, { maxZoom: 19 }).addTo(map);
+            // Setup Leaflet Map with Google HYBRID SATELLITE Tiles
+            const navTilesUrl = 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}';
+            
+            var map = L.map('mdtMap', { zoomControl: false, attributionControl: false }).setView([<?php echo $default_lat; ?>, <?php echo $default_lng; ?>], 18);
+            L.tileLayer(navTilesUrl, { maxZoom: 21 }).addTo(map);
+
+            // THE CAR GPS NAV ARROW
+            var navIcon = L.divIcon({ 
+                className: '', 
+                html: '<div class="gps-arrow"><i class="fas fa-location-arrow"></i></div>', 
+                iconSize: [44,44], 
+                iconAnchor: [22,22] 
+            });
+
+            // Lock Driver Marker to Current Location
+            var hqLat = <?php echo $default_lat; ?>;
+            var hqLng = <?php echo $default_lng; ?>;
+            L.marker([hqLat, hqLng], {icon: navIcon, zIndexOffset: 1000}).addTo(map);
 
             <?php if ($incident): ?>
                 window.onload = function() {
@@ -431,56 +425,61 @@ if ($incident) {
                     <?php endif; ?>
                 };
 
-                // HQ Marker (JIS College of Engineering)
-                var hqLat = <?php echo $default_lat; ?>;
-                var hqLng = <?php echo $default_lng; ?>;
-                var hqIcon = L.divIcon({ className: '', html: '<div style="color:var(--text-muted); font-size:24px; filter: drop-shadow(0 0 5px rgba(255,255,255,0.2));"><i class="fas fa-building"></i></div>', iconSize: [24,24] });
-                L.marker([hqLat, hqLng], {icon: hqIcon}).addTo(map).bindPopup('JIS College of Engineering (Base)');
+                <?php if ($incident['status'] === 'Clearance Requested'): ?>
+                    setInterval(() => {
+                        fetch('api_telemetry.php?action=get_dispatch&callsign=<?php echo urlencode($mdt_unit); ?>')
+                        .then(response => response.json())
+                        .then(data => {
+                            if (data.status === 'none') { window.location.reload(); }
+                        })
+                        .catch(err => console.error("Polling Error: ", err));
+                    }, 5000);
+                <?php endif; ?>
 
-                // Target Marker
                 var targetLat = <?php echo $incident['lat']; ?>;
                 var targetLng = <?php echo $incident['lng']; ?>;
-                var targetIcon = L.divIcon({ className: '', html: '<div style="color:var(--neon-red); font-size:40px; filter: drop-shadow(0 0 15px red); animation: blink 1s infinite;"><i class="fas fa-map-marker-alt"></i></div>', iconSize: [40,40], iconAnchor: [20,40] });
+                var targetIcon = L.divIcon({ className: '', html: '<div style="color:#ff3b3b; font-size:35px; filter: drop-shadow(0 0 15px red); animation: blink 1s infinite;"><i class="fas fa-map-marker-alt"></i></div>', iconSize: [35,35], iconAnchor: [17,35] });
                 L.marker([targetLat, targetLng], {icon: targetIcon}).addTo(map);
 
-                // FETCH EXACT ROAD ROUTE FROM OSRM
+                // HOLLYWOOD FIX: Instant Dashed Line
+                var tempLine = L.polyline([[hqLat, hqLng], [targetLat, targetLng]], {
+                    color: 'rgba(255,255,255,0.5)', weight: 3, dashArray: '8, 12'
+                }).addTo(map);
+
+                // Fetch Real Roads
                 var osrmUrl = `https://router.project-osrm.org/route/v1/driving/${hqLng},${hqLat};${targetLng},${targetLat}?geometries=geojson`;
 
                 fetch(osrmUrl)
                     .then(response => response.json())
                     .then(data => {
                         if(data.routes && data.routes.length > 0) {
+                            map.removeLayer(tempLine);
                             var coords = data.routes[0].geometry.coordinates;
-                            // OSRM returns [longitude, latitude], Leaflet expects [latitude, longitude]
                             var latLngs = coords.map(c => [c[1], c[0]]);
                             
-                            // Draw the physical road route
-                            var routeLine = L.polyline(latLngs, {
-                                color: 'var(--agency-color)', 
-                                weight: 6, 
-                                opacity: 0.8,
-                                shadowColor: '#000',
-                                shadowBlur: 10
+                            L.polyline(latLngs, {
+                                color: '#4285F4', weight: 8, opacity: 0.9, shadowColor: '#000', shadowBlur: 10
                             }).addTo(map);
                             
-                            // Adjust map to perfectly frame the route
-                            map.fitBounds(routeLine.getBounds(), { padding: [50, 50] });
+                            map.flyTo([hqLat, hqLng], 17, { animate: true, duration: 1.5 });
                         }
                     })
                     .catch(err => {
-                        console.error("OSRM Routing Error: ", err);
-                        // Fallback to straight line if network drops
-                        var fallbackLine = L.polyline([[hqLat, hqLng], [targetLat, targetLng]], {color: 'var(--agency-color)', weight: 4, dashArray: '10, 15', opacity: 0.8}).addTo(map);
-                        map.fitBounds(fallbackLine.getBounds(), { padding: [50, 50] });
+                        tempLine.setStyle({ color: 'var(--agency-color)', opacity: 0.8 });
                     });
 
             <?php else: ?>
-                // Auto-Polling on Standby
-                setTimeout(() => { window.location.reload(); }, 5000);
+                setInterval(() => {
+                    fetch('api_telemetry.php?action=get_dispatch&callsign=<?php echo urlencode($mdt_unit); ?>')
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.status === 'success') { window.location.reload(); }
+                    })
+                    .catch(err => console.error("Polling Error: ", err));
+                }, 3000);
             <?php endif; ?>
         </script>
     <?php endif; ?>
-
 </body>
 </html>
 <?php ob_end_flush(); ?>

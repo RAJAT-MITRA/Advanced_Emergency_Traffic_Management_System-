@@ -17,6 +17,28 @@ $service_type = $_SESSION['service_type'] ?? 'Emergency Medical Services (EMS)';
 $user_id = $_SESSION['user_id'];
 
 // ---------------------------------------------------------
+// CONNECT TO MYSQL DATABASE
+// ---------------------------------------------------------
+$mysqli = new mysqli("localhost", "root", "", "aenamts");
+if ($mysqli->connect_error) { die("Database connection failed: " . $mysqli->connect_error); }
+
+// ------------------------------------------------------------------
+// 1. THE SILENT AJAX POLLER (Checks for MDT Updates automatically)
+// ------------------------------------------------------------------
+if (isset($_GET['ajax_poll'])) {
+    $res = $mysqli->query("SELECT id, status FROM Incidents WHERE user_id = $user_id AND status IN ('Active', 'Clearance Requested')");
+    $state_string = "";
+    if ($res) {
+        while ($row = $res->fetch_assoc()) {
+            $state_string .= $row['id'] . $row['status'];
+        }
+    }
+    header("Content-Type: application/json");
+    echo json_encode(['hash' => md5($state_string)]);
+    exit();
+}
+
+// ---------------------------------------------------------
 // DYNAMIC DEPARTMENT-SPECIFIC LOGIC
 // ---------------------------------------------------------
 $incident_types = [];
@@ -79,12 +101,6 @@ if (strpos($service_type, 'Law Enforcement') !== false) {
     ];
 }
 
-// ---------------------------------------------------------
-// CONNECT TO MYSQL DATABASE
-// ---------------------------------------------------------
-$mysqli = new mysqli("localhost", "root", "", "aenamts");
-if ($mysqli->connect_error) { die("Database connection failed: " . $mysqli->connect_error); }
-
 // Auto-create Incidents table
 $mysqli->query("CREATE TABLE IF NOT EXISTS Incidents (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -101,10 +117,8 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS Incidents (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 )");
 
-$flash_msg = "";
-
 // ---------------------------------------------------------
-// HANDLE FORM SUBMISSIONS
+// 2. HANDLE FORM SUBMISSIONS (FIXED DOUBLING BUG)
 // ---------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['action']) && $_POST['action'] === 'new_dispatch') {
@@ -132,7 +146,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt3->execute();
         $stmt3->close();
 
-        $flash_msg = "<div class='flash-alert'><i class='fas fa-satellite-dish'></i> Dispatch Signal Sent to $unit ($personnel). Preemption routing active.</div>";
+        // Save message to session and redirect cleanly
+        $_SESSION['flash_msg'] = "<div class='flash-alert'><i class='fas fa-satellite-dish'></i> Dispatch Signal Sent to $unit ($personnel). Preemption routing active.</div>";
+        header("Location: dispatch.php");
+        exit();
     }
 
     if (isset($_POST['action']) && $_POST['action'] === 'resolve_incident') {
@@ -152,8 +169,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt3->execute();
         $stmt3->close();
 
-        $flash_msg = "<div class='flash-alert' style='color: var(--success-green); border-color: var(--success-green); background: rgba(16, 185, 129, 0.15);'><i class='fas fa-check-circle'></i> Incident #$inc_id officially cleared. Personnel returning to Available status.</div>";
+        // Save message to session and redirect cleanly
+        $_SESSION['flash_msg'] = "<div class='flash-alert' style='color: var(--success-green); border-color: var(--success-green); background: rgba(16, 185, 129, 0.15);'><i class='fas fa-check-circle'></i> Incident #$inc_id officially cleared. Personnel returning to Available status.</div>";
+        header("Location: dispatch.php");
+        exit();
     }
+}
+
+// Fetch flash message if it exists, then clear it
+$flash_msg = "";
+if (isset($_SESSION['flash_msg'])) {
+    $flash_msg = $_SESSION['flash_msg'];
+    unset($_SESSION['flash_msg']);
 }
 
 // ---------------------------------------------------------
@@ -169,10 +196,17 @@ $p_res = $mysqli->query("SELECT name, rfid FROM Personnel WHERE user_id = $user_
 if ($p_res) { while ($row = $p_res->fetch_assoc()) { $row['is_dummy'] = false; $available_personnel[] = $row; } }
 foreach ($dummy_staff as $ds) { $ds['is_dummy'] = true; $available_personnel[] = $ds; }
 
-// UPDATED QUERY: Now fetches both 'Active' AND 'Clearance Requested'
+// UPDATED QUERY: Now fetches both 'Active' AND 'Clearance Requested' & creates a baseline Hash
 $active_incidents = [];
+$current_state_string = "";
 $i_res = $mysqli->query("SELECT * FROM Incidents WHERE user_id = $user_id AND status IN ('Active', 'Clearance Requested') ORDER BY created_at DESC");
-if ($i_res) { while ($row = $i_res->fetch_assoc()) { $active_incidents[] = $row; } }
+if ($i_res) { 
+    while ($row = $i_res->fetch_assoc()) { 
+        $active_incidents[] = $row; 
+        $current_state_string .= $row['id'] . $row['status'];
+    } 
+}
+$baseline_hash = md5($current_state_string); // Used by JS below
 
 $dispatch_history = [];
 $h_res = $mysqli->query("SELECT * FROM Incidents WHERE user_id = $user_id AND status = 'Resolved' ORDER BY created_at DESC LIMIT 15");
@@ -210,7 +244,7 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
         body { background-image: radial-gradient(circle at 15% 30%, rgba(14, 165, 233, 0.03), transparent 30%), radial-gradient(circle at 85% 30%, rgba(239, 68, 68, 0.03), transparent 30%); }
 
         /* SIDEBAR */
-        .sidebar { width: 280px; background-color: var(--bg-surface); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 24px; z-index: 10; box-shadow: 5px 0 25px rgba(0,0,0,0.5); }
+        .sidebar { width: 260px; background-color: var(--bg-surface); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 24px; z-index: 10; box-shadow: 5px 0 25px rgba(0,0,0,0.5); }
         .brand { font-size: 24px; font-weight: 700; display: flex; align-items: center; gap: 12px; color: var(--text-main); margin-bottom: 40px; text-decoration: none; }
         .nav-menu { list-style: none; flex: 1; }
         .nav-item { margin-bottom: 8px; }
@@ -563,12 +597,15 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
-        // Initialize Map
-        const darkTilesUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+        // 1. Initialize Map with Google Hybrid Satellite View
+        const satelliteTilesUrl = 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}';
         const defaultCoords = [<?php echo $default_lat; ?>, <?php echo $default_lng; ?>];
         
         var map = L.map('dispatchMap').setView(defaultCoords, 13);
-        L.tileLayer(darkTilesUrl, { maxZoom: 19 }).addTo(map);
+        L.tileLayer(satelliteTilesUrl, { 
+            maxZoom: 27,
+            attribution: '&copy; Google Maps' 
+        }).addTo(map);
 
         // Marker for target selection
         var targetIcon = L.divIcon({
@@ -605,13 +642,13 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
             }, 800);
         }
 
-        // NEW: Event 1 - Click Map to drop pin AND auto-fill location
+        // Click Map to drop pin AND auto-fill location
         map.on('click', function(e) {
             let lat = e.latlng.lat;
             let lng = e.latlng.lng;
             setPinAndCoordinates(lat, lng);
 
-            // Reverse Geocoding (Getting address from coordinates)
+            // Reverse Geocoding
             searchInput.value = "Fetching location from satellite...";
             fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
                 .then(response => response.json())
@@ -627,7 +664,7 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
                 });
         });
 
-        // Event 2: Geocoding Search
+        // Geocoding Search
         btnSearch.addEventListener('click', function() {
             let address = searchInput.value.trim();
             if (!address) {
@@ -674,6 +711,24 @@ $has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['age
              .addTo(map)
              .bindPopup("<b><?php echo htmlspecialchars($inc['incident_type']); ?></b><br>Unit: <?php echo htmlspecialchars($inc['assigned_unit']); ?><br>Status: <?php echo $inc['status']; ?>");
         <?php endforeach; ?>
+
+        // ------------------------------------------------------------------
+        // NEW: THE SILENT AJAX POLLER (Checks for MDT clearance requests)
+        // ------------------------------------------------------------------
+        const baselineHash = "<?php echo $baseline_hash; ?>";
+        
+        setInterval(() => {
+            fetch('dispatch.php?ajax_poll=true')
+            .then(response => response.json())
+            .then(data => {
+                if (data.hash && data.hash !== baselineHash) {
+                    // A vehicle requested clearance or status changed! Refreshing silently.
+                    window.location.reload();
+                }
+            })
+            .catch(err => console.error("Polling Error:", err));
+        }, 2000);
+
     </script>
 
     <style>
