@@ -38,6 +38,10 @@ vendor/
 /uploads
 /images
 helloworld.txt
+127_0_0_1.sql
+aenamts.sql
+Database.sql
+
 
 # Environment Variables (for future use if you extract your DB passwords)
 .env
