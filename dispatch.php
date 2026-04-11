@@ -7,531 +7,737 @@ header("Pragma: no-cache");
 
 session_start();
 
-// THE MDT IS A HARDWARE TERMINAL - NO GATEWAY LOGIN REQUIRED
+if (!isset($_SESSION['user_id'])) {
+    header("Location: gateway.php");
+    exit();
+}
 
 $agency_name = $_SESSION['agency_name'] ?? 'Unknown Agency';
-$hq_service_type = $_SESSION['service_type'] ?? 'Emergency Medical Services (EMS)';
+$service_type = $_SESSION['service_type'] ?? 'Emergency Medical Services (EMS)';
+$user_id = $_SESSION['user_id'];
 
+// ---------------------------------------------------------
+// CONNECT TO MYSQL DATABASE
+// ---------------------------------------------------------
 $mysqli = new mysqli("localhost", "root", "", "aenamts");
-if ($mysqli->connect_error) { die("Database connection failed."); }
+if ($mysqli->connect_error) { die("Database connection failed: " . $mysqli->connect_error); }
 
 // ------------------------------------------------------------------
-// SILENT AJAX POLLER (Checks for MDT clearance & dispatches)
+// 1. THE SILENT AJAX POLLER (Checks for MDT Updates automatically)
 // ------------------------------------------------------------------
 if (isset($_GET['ajax_poll'])) {
-    $callsign = $mysqli->real_escape_string($_GET['callsign'] ?? '');
-    $res = $mysqli->query("SELECT id, status FROM Incidents WHERE assigned_unit = '$callsign' AND status IN ('Active', 'Clearance Requested') ORDER BY created_at DESC LIMIT 1");
-    $state_string = "none";
-    if ($res && $row = $res->fetch_assoc()) {
-        $state_string = $row['id'] . $row['status'];
+    $res = $mysqli->query("SELECT id, status FROM Incidents WHERE user_id = $user_id AND status IN ('Active', 'Clearance Requested')");
+    $state_string = "";
+    if ($res) {
+        while ($row = $res->fetch_assoc()) {
+            $state_string .= $row['id'] . $row['status'];
+        }
     }
     header("Content-Type: application/json");
     echo json_encode(['hash' => md5($state_string)]);
     exit();
 }
 
-// Initialize local session tracking for Virtual/Dummy unit states
-if (!isset($_SESSION['on_scene_ids'])) {
-    $_SESSION['on_scene_ids'] = [];
+// ---------------------------------------------------------
+// DYNAMIC DEPARTMENT-SPECIFIC LOGIC
+// ---------------------------------------------------------
+$incident_types = [];
+$dummy_fleet = [];
+$dummy_staff = [];
+
+if (strpos($service_type, 'Law Enforcement') !== false) {
+    $ui_icon_main = 'fa-shield-halved';
+    $ui_icon_fleet = 'fa-car-side';
+    $ui_color = 'var(--neon-blue)';
+    $ui_hex = '#0ea5e9';
+    $default_lat = 22.9750; $default_lng = 88.4340;
+    
+    $incident_types = ['Violent Crime / Assault', 'Armed Robbery in Progress', 'Severe Traffic Collision', 'Public Disturbance / Riot', 'Active Hostage Situation'];
+    $dummy_fleet = [
+        ['callsign' => 'AIR-1', 'type' => 'Police Helicopter'],
+        ['callsign' => 'SWAT-01', 'type' => 'Armored Tactical Unit'],
+        ['callsign' => 'MUTUAL-AID-KLY', 'type' => 'Neighboring Precinct']
+    ];
+    $dummy_staff = [
+        ['name' => 'Air Support Pilot', 'rfid' => 'AIR-01'],
+        ['name' => 'Tactical Commander', 'rfid' => 'SWAT-99'],
+        ['name' => 'Reserve Officer', 'rfid' => 'RES-05']
+    ];
+} elseif (strpos($service_type, 'Fire') !== false) {
+    $ui_icon_main = 'fa-fire-extinguisher';
+    $ui_icon_fleet = 'fa-truck-fast';
+    $ui_color = '#f59e0b'; 
+    $ui_hex = '#f59e0b';
+    $default_lat = 22.9784; $default_lng = 88.4336;
+    
+    $incident_types = ['Major Structural Fire', 'Vehicle Fire', 'Hazardous Materials Spill', 'Search & Rescue Operation', 'Wildfire / Brush Fire'];
+    $dummy_fleet = [
+        ['callsign' => 'LADDER-99', 'type' => 'Aerial Ladder Truck'],
+        ['callsign' => 'HAZMAT-1', 'type' => 'Hazmat Response Unit'],
+        ['callsign' => 'MUTUAL-AID-F', 'type' => 'Neighboring Fire Dept']
+    ];
+    $dummy_staff = [
+        ['name' => 'Hazmat Specialist', 'rfid' => 'HAZ-01'],
+        ['name' => 'Rescue Battalion Chief', 'rfid' => 'RES-C'],
+        ['name' => 'Volunteer Firefighter', 'rfid' => 'VOL-01']
+    ];
+} else {
+    $ui_icon_main = 'fa-truck-medical';
+    $ui_icon_fleet = 'fa-ambulance';
+    $ui_color = 'var(--neon-red)';
+    $ui_hex = '#ef4444';
+    $default_lat = 22.9920; $default_lng = 88.4480;
+    
+    $incident_types = ['Cardiac Arrest', 'Severe Trauma / Hemorrhage', 'Vehicle Collision Injuries', 'Acute Respiratory Distress', 'Mass Casualty Incident'];
+    $dummy_fleet = [
+        ['callsign' => 'MEDEVAC-1', 'type' => 'Airlift Helicopter'],
+        ['callsign' => 'RESCUE-2', 'type' => 'Heavy Rescue Ambulance'],
+        ['callsign' => 'MUTUAL-AID-M', 'type' => 'Neighboring Hospital Unit']
+    ];
+    $dummy_staff = [
+        ['name' => 'Flight Medic', 'rfid' => 'AIR-MED'],
+        ['name' => 'Trauma Surgeon', 'rfid' => 'SURG-1'],
+        ['name' => 'Reserve Paramedic', 'rfid' => 'RES-P']
+    ];
 }
 
+// Auto-create Incidents table
+$mysqli->query("CREATE TABLE IF NOT EXISTS Incidents (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    caller_name VARCHAR(100),
+    incident_type VARCHAR(100),
+    severity VARCHAR(50),
+    location_desc VARCHAR(255),
+    lat DECIMAL(10, 6),
+    lng DECIMAL(10, 6),
+    assigned_unit VARCHAR(50),
+    assigned_personnel VARCHAR(100),
+    status VARCHAR(50) DEFAULT 'Active',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+)");
+
 // ---------------------------------------------------------
-// HANDLE MDT ACTIONS
+// 2. HANDLE FORM SUBMISSIONS (FIXED DOUBLING BUG)
 // ---------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (isset($_POST['action'])) {
+    if (isset($_POST['action']) && $_POST['action'] === 'new_dispatch') {
+        $caller = htmlspecialchars($_POST['caller_name']);
+        $type = htmlspecialchars($_POST['incident_type']);
+        $severity = htmlspecialchars($_POST['severity']);
+        $loc_desc = htmlspecialchars($_POST['location_desc']);
+        $lat = floatval($_POST['lat']);
+        $lng = floatval($_POST['lng']);
+        $unit = htmlspecialchars($_POST['assigned_unit']);
+        $personnel = htmlspecialchars($_POST['assigned_personnel']);
+
+        $stmt = $mysqli->prepare("INSERT INTO Incidents (user_id, caller_name, incident_type, severity, location_desc, lat, lng, assigned_unit, assigned_personnel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param("isssssdss", $user_id, $caller, $type, $severity, $loc_desc, $lat, $lng, $unit, $personnel);
+        $stmt->execute();
+        $stmt->close();
+
+        $stmt2 = $mysqli->prepare("UPDATE Vehicles SET status = 'Deployed' WHERE callsign = ? AND user_id = ?");
+        $stmt2->bind_param("si", $unit, $user_id);
+        $stmt2->execute();
+        $stmt2->close();
         
-        if ($_POST['action'] === 'set_unit') {
-            $_SESSION['mdt_service'] = htmlspecialchars($_POST['service_type']);
-            $_SESSION['mdt_unit'] = htmlspecialchars($_POST['assigned_unit']);
-            header("Location: mdt_view.php");
-            exit();
-        }
+        $stmt3 = $mysqli->prepare("UPDATE Personnel SET status = 'On Duty' WHERE name = ? AND user_id = ?");
+        $stmt3->bind_param("si", $personnel, $user_id);
+        $stmt3->execute();
+        $stmt3->close();
+
+        // Save message to session and redirect cleanly
+        $_SESSION['flash_msg'] = "<div class='flash-alert'><i class='fas fa-satellite-dish'></i> Dispatch Signal Sent to $unit ($personnel). Preemption routing active.</div>";
+        header("Location: dispatch.php");
+        exit();
+    }
+
+    if (isset($_POST['action']) && $_POST['action'] === 'resolve_incident') {
+        $inc_id = intval($_POST['incident_id']);
+        $unit = htmlspecialchars($_POST['assigned_unit']);
+        $personnel = htmlspecialchars($_POST['assigned_personnel']);
+
+        $mysqli->query("UPDATE Incidents SET status = 'Resolved' WHERE id = $inc_id AND user_id = $user_id");
         
-        if ($_POST['action'] === 'clear_unit') {
-            unset($_SESSION['mdt_unit']);
-            unset($_SESSION['mdt_service']);
-            header("Location: mdt_view.php");
-            exit();
-        }
+        $stmt2 = $mysqli->prepare("UPDATE Vehicles SET status = 'Available' WHERE callsign = ? AND user_id = ?");
+        $stmt2->bind_param("si", $unit, $user_id);
+        $stmt2->execute();
+        $stmt2->close();
+        
+        $stmt3 = $mysqli->prepare("UPDATE Personnel SET status = 'Available' WHERE name = ? AND user_id = ?");
+        $stmt3->bind_param("si", $personnel, $user_id);
+        $stmt3->execute();
+        $stmt3->close();
 
-        if ($_POST['action'] === 'mark_on_scene') {
-            $unit = $_SESSION['mdt_unit'];
-            $inc_id = intval($_POST['incident_id']);
-            
-            // Global update, removed user_id restriction
-            $stmt = $mysqli->prepare("UPDATE Vehicles SET status = 'On Scene' WHERE callsign = ?");
-            $stmt->bind_param("s", $unit);
-            $stmt->execute();
-            $stmt->close();
-            
-            $_SESSION['on_scene_ids'][] = $inc_id;
-
-            header("Location: mdt_view.php");
-            exit();
-        }
-
-        if ($_POST['action'] === 'request_clearance') {
-            $inc_id = intval($_POST['incident_id']);
-            $mysqli->query("UPDATE Incidents SET status = 'Clearance Requested' WHERE id = $inc_id");
-            header("Location: mdt_view.php");
-            exit();
-        }
+        // Save message to session and redirect cleanly
+        $_SESSION['flash_msg'] = "<div class='flash-alert' style='color: var(--success-green); border-color: var(--success-green); background: rgba(16, 185, 129, 0.15);'><i class='fas fa-check-circle'></i> Incident #$inc_id officially cleared. Personnel returning to Available status.</div>";
+        header("Location: dispatch.php");
+        exit();
     }
 }
 
-// ---------------------------------------------------------
-// DYNAMIC THEME LOGIC
-// ---------------------------------------------------------
-$active_service = $_SESSION['mdt_service'] ?? $hq_service_type;
-
-// STARTING LOCATION: JIS College of Engineering, Kalyani
-$default_lat = 22.959697; 
-$default_lng = 88.447344;
-
-if (strpos($active_service, 'Law Enforcement') !== false) {
-    $ui_icon_main = 'fa-shield-halved';
-    $ui_color = '#0ea5e9';
-    $ui_glow = 'rgba(14, 165, 233, 0.4)';
-} elseif (strpos($active_service, 'Fire') !== false) {
-    $ui_icon_main = 'fa-fire-extinguisher';
-    $ui_color = '#f59e0b'; 
-    $ui_glow = 'rgba(245, 158, 11, 0.4)';
-} else {
-    $ui_icon_main = 'fa-truck-medical';
-    $ui_color = '#ef4444';
-    $ui_glow = 'rgba(239, 68, 68, 0.4)';
+// Fetch flash message if it exists, then clear it
+$flash_msg = "";
+if (isset($_SESSION['flash_msg'])) {
+    $flash_msg = $_SESSION['flash_msg'];
+    unset($_SESSION['flash_msg']);
 }
 
 // ---------------------------------------------------------
-// FETCH DATA FOR CURRENT UNIT
+// FETCH DATA FOR UI
 // ---------------------------------------------------------
-$mdt_unit = $_SESSION['mdt_unit'] ?? null;
-$incident = null;
-$vehicle_status = 'Available';
+$available_vehicles = [];
+$v_res = $mysqli->query("SELECT callsign, type FROM Vehicles WHERE user_id = $user_id AND status = 'Available'");
+if ($v_res) { while ($row = $v_res->fetch_assoc()) { $row['is_dummy'] = false; $available_vehicles[] = $row; } }
+foreach ($dummy_fleet as $df) { $df['is_dummy'] = true; $available_vehicles[] = $df; }
 
-if ($mdt_unit) {
-    // Searches globally for the unit regardless of who dispatched it
-    $stmt = $mysqli->prepare("SELECT * FROM Incidents WHERE assigned_unit = ? AND status IN ('Active', 'Clearance Requested') ORDER BY created_at DESC LIMIT 1");
-    $stmt->bind_param("s", $mdt_unit);
-    $stmt->execute();
-    $incident = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
+$available_personnel = [];
+$p_res = $mysqli->query("SELECT name, rfid FROM Personnel WHERE user_id = $user_id AND status = 'Available'");
+if ($p_res) { while ($row = $p_res->fetch_assoc()) { $row['is_dummy'] = false; $available_personnel[] = $row; } }
+foreach ($dummy_staff as $ds) { $ds['is_dummy'] = true; $available_personnel[] = $ds; }
 
-    $stmt_v = $mysqli->prepare("SELECT status FROM Vehicles WHERE callsign = ?");
-    $stmt_v->bind_param("s", $mdt_unit);
-    $stmt_v->execute();
-    $v_res = $stmt_v->get_result()->fetch_assoc();
-    if ($v_res) $vehicle_status = $v_res['status'];
-    $stmt_v->close();
-} else {
-    // CROSS-REFERENCE FIX: Join with Users to grab service_type for precise filtering
-    $all_vehicles = [];
-    $res = $mysqli->query("SELECT v.callsign, v.type, COALESCE(u.service_type, 'Emergency Medical Services (EMS)') as service_type FROM Vehicles v LEFT JOIN Users u ON v.user_id = u.id");
-    if ($res) { while ($row = $res->fetch_assoc()) { $all_vehicles[] = $row; } }
+// UPDATED QUERY: Now fetches both 'Active' AND 'Clearance Requested' & creates a baseline Hash
+$active_incidents = [];
+$current_state_string = "";
+$i_res = $mysqli->query("SELECT * FROM Incidents WHERE user_id = $user_id AND status IN ('Active', 'Clearance Requested') ORDER BY created_at DESC");
+if ($i_res) { 
+    while ($row = $i_res->fetch_assoc()) { 
+        $active_incidents[] = $row; 
+        $current_state_string .= $row['id'] . $row['status'];
+    } 
 }
+$baseline_hash = md5($current_state_string); // Used by JS below
 
-$is_on_scene = false;
-if ($incident) {
-    $is_on_scene = ($vehicle_status === 'On Scene' || in_array($incident['id'], $_SESSION['on_scene_ids']));
-}
+$dispatch_history = [];
+$h_res = $mysqli->query("SELECT * FROM Incidents WHERE user_id = $user_id AND status = 'Resolved' ORDER BY created_at DESC LIMIT 15");
+if ($h_res) { while ($row = $h_res->fetch_assoc()) { $dispatch_history[] = $row; } }
 
-// Create Baseline Hash for the Silent Poller
-$baseline_hash = md5($incident ? ($incident['id'] . $incident['status']) : "none");
+$ui_avatar_text = substr($agency_name, 0, 2);
+$has_custom_logo = isset($_SESSION['agency_logo']) && file_exists($_SESSION['agency_logo']);
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Tactical MDT | <?php echo htmlspecialchars($mdt_unit ?? 'Setup'); ?></title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AETMS | Dispatch Console</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700;900&family=JetBrains+Mono:wght@400;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
 
         :root {
-            --bg-dark: #020617;
-            --glass-bg: rgba(11, 15, 25, 0.95);
-            --glass-border: rgba(255, 255, 255, 0.08);
-            --neon-red: #ff3b3b;
-            --neon-yellow: #fbbf24;
-            --neon-green: #10b981;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --agency-color: <?php echo $ui_color; ?>;
-            --agency-glow: <?php echo $ui_glow; ?>;
+            --bg-base: #03060a; --bg-surface: #0b1320; --bg-panel: rgba(15, 23, 42, 0.7);
+            --neon-red: #ef4444; --neon-blue: #0ea5e9; --warning-yellow: #f59e0b; --success-green: #10b981; 
+            --text-main: #f8fafc; --text-muted: #94a3b8; --border-color: rgba(255, 255, 255, 0.08);
+            --agency-color: <?php echo $ui_hex; ?>;
         }
 
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body { background-color: var(--bg-base); color: var(--text-main); display: flex; height: 100vh; overflow: hidden; }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-base); }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        body { background-image: radial-gradient(circle at 15% 30%, rgba(14, 165, 233, 0.03), transparent 30%), radial-gradient(circle at 85% 30%, rgba(239, 68, 68, 0.03), transparent 30%); }
+
+        /* SIDEBAR */
+        .sidebar { width: 260px; background-color: var(--bg-surface); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 24px; z-index: 10; box-shadow: 5px 0 25px rgba(0,0,0,0.5); }
+        .brand { font-size: 24px; font-weight: 700; display: flex; align-items: center; gap: 12px; color: var(--text-main); margin-bottom: 40px; text-decoration: none; }
+        .nav-menu { list-style: none; flex: 1; }
+        .nav-item { margin-bottom: 8px; }
+        .nav-link { display: flex; align-items: center; gap: 15px; padding: 14px 20px; color: var(--text-muted); text-decoration: none; border-radius: 8px; transition: 0.3s; border-left: 3px solid transparent; font-weight: 500; }
+        .nav-link.active { background-color: rgba(<?php echo hexdec(substr($ui_hex, 1, 2)); ?>, <?php echo hexdec(substr($ui_hex, 3, 2)); ?>, <?php echo hexdec(substr($ui_hex, 5, 2)); ?>, 0.1); color: var(--agency-color); border-left: 3px solid var(--agency-color); }
+        .nav-link:hover:not(.active) { background-color: rgba(255,255,255,0.05); color: var(--text-main); border-left: 3px solid var(--success-green); }
+        .logout-btn { color: var(--neon-red); background: rgba(239, 68, 68, 0.05); }
+
+        /* MAIN CONTENT & HEADER */
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow-y: auto; position: relative; }
         
-        body { 
-            background-color: var(--bg-dark); 
-            color: var(--text-main); 
-            font-family: 'Outfit', sans-serif; 
-            height: 100vh; 
-            display: flex; 
-            flex-direction: column; 
-            overflow: hidden;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-
-        /* --- SETUP SCREEN --- */
-        .setup-screen { display: flex; align-items: center; justify-content: center; height: 100%; background: radial-gradient(circle at center, #0f172a, #020617); position: relative; z-index: 2000; }
-        .setup-box { background: var(--glass-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); padding: 40px; border-radius: 20px; border: 1px solid var(--glass-border); text-align: center; width: 90%; max-width: 450px; box-shadow: 0 25px 50px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.05); }
-        .setup-box select { width: 100%; padding: 14px; margin: 8px 0 20px 0; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid var(--glass-border); font-size: 15px; font-family: 'Outfit'; outline: none; cursor: pointer; border-radius: 12px; }
-        .setup-box select:focus { border-color: var(--agency-color); box-shadow: 0 0 15px var(--agency-glow); }
-        .setup-box label { font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; display: block; text-align: left; }
-        .setup-btn { background: linear-gradient(135deg, var(--agency-color), #000); color: #fff; border: 1px solid var(--agency-color); padding: 16px; width: 100%; font-size: 16px; font-weight: 700; cursor: pointer; text-transform: uppercase; border-radius: 12px; letter-spacing: 2px; }
-        .setup-btn:disabled { opacity: 0.3; cursor: not-allowed; border-color: transparent; }
-
-        /* --- MDT HUD LAYOUT --- */
-        .mdt-wrapper { display: flex; width: 100%; height: 100%; }
+        .top-header { height: 100px; padding: 0 50px; display: flex; justify-content: space-between; align-items: center; background: rgba(11, 19, 32, 0.8); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,0.05); position: sticky; top: 0; z-index: 50; }
         
-        /* --- SLIM SIDEBAR LAYOUT (Narrowed to 220px) --- */
-        .hud-sidebar { width: 220px; height: 100%; display: flex; flex-direction: column; background: var(--glass-bg); border-right: 1px solid var(--glass-border); z-index: 1000; box-shadow: 10px 0 25px rgba(0,0,0,0.6); }
+        .org-profile { display: flex; align-items: center; gap: 15px; }
+        .org-avatar { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 16px; color: #fff; background: var(--agency-color); object-fit: cover;}
+
+        .flash-alert { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--neon-red); color: var(--neon-red); padding: 12px 20px; border-radius: 8px; margin: 20px 40px 0 40px; display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 14px; animation: fadeOut 8s forwards; }
+        @keyframes fadeOut { 0% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; display: none; } }
+
+        .dashboard-container { padding: 40px; display: flex; flex-direction: column; gap: 24px; }
+        .section-header h2 { font-size: 28px; font-weight: 600; margin-bottom: 5px; }
+        .section-header p { color: var(--text-muted); font-size: 14px; }
+
+        .dispatch-grid { display: grid; grid-template-columns: 1fr 450px; gap: 24px; min-height: 550px; align-items: stretch; }
+        .panel { background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 16px; padding: 24px; backdrop-filter: blur(10px); display: flex; flex-direction: column; }
+        .panel-title { font-size: 16px; font-weight: 600; text-transform: uppercase; color: #fff; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;}
+
+        /* MAP */
+        #dispatchMap { flex: 1; width: 100%; min-height: 450px; border-radius: 8px; border: 1px solid var(--border-color); z-index: 1; background: #0f172a; cursor: crosshair; }
         
-        .sidebar-header { padding: 12px; border-bottom: 1px solid var(--glass-border); background: rgba(0,0,0,0.3); }
-        .header-top-row { display: flex; justify-content: space-between; align-items: center; }
-        .unit-id { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; }
-        .clock-pill { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: var(--agency-color); }
+        /* FORM ELEMENTS */
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 15px; }
+        .form-group.full { grid-column: 1 / -1; }
+        .form-label { font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .form-control { background: rgba(0,0,0,0.4); border: 1px solid var(--border-color); padding: 12px 15px; border-radius: 8px; color: #fff; font-size: 13px; outline: none; transition: 0.3s; width: 100%; }
+        .form-control:focus { border-color: var(--agency-color); box-shadow: 0 0 0 3px rgba(<?php echo hexdec(substr($ui_hex, 1, 2)); ?>, <?php echo hexdec(substr($ui_hex, 3, 2)); ?>, <?php echo hexdec(substr($ui_hex, 5, 2)); ?>, 0.15); }
+        .form-control[readonly] { background: rgba(255,255,255,0.02); color: var(--text-muted); }
 
-        .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 50px; background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); width: fit-content; margin-top: 10px; }
-        .pulse-ring { position: relative; width: 8px; height: 8px; }
-        .pulse-ring::before { content: ''; position: absolute; width: 100%; height: 100%; background: inherit; border-radius: 50%; z-index: 2; }
-        .pulse-ring::after { content: ''; position: absolute; width: 100%; height: 100%; background: inherit; border-radius: 50%; z-index: 1; animation: pulseOut 2s infinite; }
-        @keyframes pulseOut { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(3); opacity: 0; } }
+        .btn-dispatch { background: var(--neon-red); color: #fff; border: none; padding: 16px; border-radius: 8px; font-weight: 700; font-size: 15px; cursor: pointer; transition: 0.3s; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; text-transform: uppercase; letter-spacing: 1px; margin-top: auto;}
+        .btn-dispatch:hover { filter: brightness(1.2); box-shadow: 0 0 20px rgba(239, 68, 68, 0.4); }
 
-        .state-standby .pulse-ring { background: var(--agency-color); }
-        .state-active .pulse-ring { background: var(--neon-red); }
-        .state-waiting .pulse-ring { background: var(--neon-yellow); }
-
-        .unit-status { font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; }
-        .state-standby .unit-status { color: var(--text-muted); }
-        .state-active .unit-status { color: var(--neon-red); text-shadow: 0 0 10px rgba(255,59,59,0.5); }
-        .state-waiting .unit-status { color: var(--neon-yellow); }
-
-        .sidebar-content { flex: 1; padding: 12px; overflow-y: auto; }
-        .data-block { margin-bottom: 12px; }
-        .data-label { font-size: 9px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; letter-spacing: 1px; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
-        .data-value { font-size: 14px; font-weight: 700; line-height: 1.3; color: #fff; }
-        .data-value.critical { color: var(--neon-red); }
-
-        .sidebar-actions { padding: 12px; border-top: 1px solid var(--glass-border); background: rgba(0,0,0,0.4); display: flex; flex-direction: column; gap: 8px; }
-        .btn-action { width: 100%; padding: 12px; font-size: 11px; font-family: 'Outfit'; font-weight: 900; text-transform: uppercase; border: none; border-radius: 8px; cursor: pointer; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px; }
-        .btn-enroute { background: rgba(255,255,255,0.05); color: var(--text-muted); border: 1px solid rgba(255,255,255,0.1); cursor: not-allowed; }
-        .btn-onscene { background: linear-gradient(135deg, var(--neon-yellow), #d97706); color: #000; box-shadow: 0 8px 20px rgba(245, 158, 11, 0.3); border: 1px solid #fbbf24; }
-        .btn-clear { background: linear-gradient(135deg, var(--neon-green), #047857); color: #000; box-shadow: 0 8px 20px rgba(16, 185, 129, 0.3); border: 1px solid #34d399; }
-        .btn-waiting { background: rgba(245, 158, 11, 0.1); color: var(--neon-yellow); border: 1px solid rgba(245, 158, 11, 0.3); cursor: not-allowed; animation: pulseOpacity 2s infinite; }
-        @keyframes pulseOpacity { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
-
-        .btn-logout { background: transparent; border: 1px solid var(--glass-border); color: var(--text-muted); padding: 8px; font-size: 10px; border-radius: 8px; cursor: pointer; }
-
-        /* --- CLEAN 2D SATELLITE MAP --- */
-        .hud-map-area { 
-            flex: 1; 
-            position: relative; 
-            height: 100%; 
-            background: #000; 
-        }
+        .btn-resolve { background: transparent; border: 1px solid var(--text-muted); color: var(--text-muted); padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.3s; }
+        .btn-resolve:hover { background: rgba(255,255,255,0.1); color: #fff; }
         
-        #mdtMap { 
-            width: 100%;  
-            height: 100%; 
-            border: none; 
-            z-index: 1;
-        }
+        .btn-approve { background: var(--warning-yellow); color: #000; border: none; padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; transition: 0.3s; box-shadow: 0 0 10px rgba(245, 158, 11, 0.4); }
+        .btn-approve:hover { filter: brightness(1.1); transform: scale(1.05); }
         
-        .leaflet-control-container { display: none !important; }
+        .btn-locate { background: rgba(14, 165, 233, 0.1); border: 1px solid var(--neon-blue); color: var(--neon-blue); padding: 12px 15px; border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.3s; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+        .btn-locate:hover { background: var(--neon-blue); color: #fff; box-shadow: 0 0 15px rgba(14, 165, 233, 0.4); }
 
-        .standby-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(2, 6, 23, 0.95); z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-        .standby-text { font-size: 32px; font-weight: 900; color: #fff; letter-spacing: 4px; margin: 15px 0 10px 0; }
-        .standby-sub { color: var(--agency-color); font-family: 'JetBrains Mono'; font-size: 12px; letter-spacing: 2px; }
-
-        /* GPS DRIVER ARROW CSS - FLAT 2D */
-        .gps-arrow {
-            color: white;
-            background: var(--agency-color);
-            width: 44px;
-            height: 44px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 22px;
-            border: 4px solid #fff;
-            box-shadow: 0 0 15px var(--agency-color), 0 0 30px var(--agency-color);
-            transform: rotate(-45deg); 
-        }
-
-        /* Responsive Overrides */
-        @media (max-width: 600px) {
-            .mdt-wrapper { flex-direction: column; }
-            .hud-map-area { flex: 1; min-height: 40vh; order: 1; }
-            .hud-sidebar { width: 100%; height: auto; max-height: 60vh; border-right: none; border-top: 2px solid var(--agency-color); order: 2; box-shadow: 0 -10px 25px rgba(0,0,0,0.8); }
-        }
-
-        .leaflet-container { background: #020617 !important; }
+        /* TABLE */
+        .data-table { width: 100%; border-collapse: collapse; }
+        .data-table th { text-align: left; padding: 15px; color: var(--text-muted); font-size: 11px; border-bottom: 1px solid var(--border-color); text-transform: uppercase; }
+        .data-table td { padding: 15px; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.03); }
+        .data-table tr:hover td { background: rgba(255,255,255,0.02); }
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+        .badge-red { background: rgba(239, 68, 68, 0.15); color: var(--neon-red); border: 1px solid rgba(239, 68, 68, 0.3); }
+        .badge-yellow { background: rgba(245, 158, 11, 0.2); color: var(--warning-yellow); border: 1px solid rgba(245, 158, 11, 0.5); }
+        .badge-gray { background: rgba(255, 255, 255, 0.1); color: var(--text-muted); border: 1px solid rgba(255,255,255,0.2); }
+        
+        optgroup { font-weight: bold; color: var(--text-muted); background: #000; }
+        option { color: #fff; background: rgba(0,0,0,0.8); }
     </style>
-</head><body>
+</head>
+<body>
 
-    <?php if (!$mdt_unit): ?>
-        <div class="setup-screen">
-            <div class="setup-box">
-                <div style="width: 60px; height: 60px; background: rgba(255,255,255,0.05); border-radius: 15px; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px auto; border: 1px solid var(--glass-border); box-shadow: 0 0 20px var(--agency-glow);">
-                    <i class="fas fa-satellite-dish" style="font-size: 28px; color: var(--agency-color);"></i>
-                </div>
-                <h2 style="font-size: 22px; font-weight: 900; letter-spacing: 1px; margin-bottom: 25px;">SECURE LINK</h2>
-                
-                <form method="POST">
-                    <input type="hidden" name="action" value="set_unit">
-                    <label>Operational Branch</label>
-                    <select id="serviceSelect" name="service_type" onchange="updateUnitsDropdown()" required>
-                        <option value="" disabled selected>Select Authorization Level...</option>
-                        <option value="Law Enforcement">Law Enforcement / Tactical</option>
-                        <option value="Fire Department">Fire & Rescue</option>
-                        <option value="Emergency Medical Services (EMS)">Emergency Medical Services</option>
-                    </select>
+    <aside class="sidebar">
+        <a href="dashboard.php" class="brand"><img src="images/Aetms.png" alt="AETMS Logo" style="height: 45px; width: auto; object-fit: contain;"> AETMS</a>
+        <ul class="nav-menu">
+            <li class="nav-item"><a href="dashboard.php" class="nav-link"><i class="fas fa-border-all"></i> Command Center</a></li>
+            <li class="nav-item"><a href="dispatch.php" class="nav-link active"><i class="fas fa-headset"></i> Dispatch Console</a></li>
+            <li class="nav-item"><a href="fleet_management.php" class="nav-link"><i class="fas <?php echo $ui_icon_fleet; ?>"></i> Fleet Management</a></li>
+            <li class="nav-item"><a href="live_tracking.php" class="nav-link"><i class="fas fa-map-location-dot"></i> Live Tracking</a></li>
+            <li class="nav-item"><a href="analytics.php" class="nav-link"><i class="fas fa-chart-line"></i> Analytics & Logs</a></li>
+            <li class="nav-item"><a href="settings.php" class="nav-link"><i class="fas fa-cog"></i> System Settings</a></li>
+            <li class="nav-item" style="margin-top: auto; padding-top: 40px;"><a href="logout.php" class="nav-link logout-btn"><i class="fas fa-sign-out-alt"></i> Terminate Session</a></li>
+        </ul>
+    </aside>
 
-                    <label>Terminal Assignment</label>
-                    <select id="unitSelect" name="assigned_unit" required disabled>
-                        <option value="" disabled selected>Awaiting Branch Selection...</option>
-                    </select>
-
-                    <button type="submit" id="connectBtn" class="setup-btn" disabled>INITIALIZE MDT</button>
-                </form>
+    <main class="main-content">
+        <header class="top-header">
+            <div>
+                <span style="color: var(--neon-red); font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; animation: pulse 2s infinite;">
+                    <i class="fas fa-circle" style="font-size: 10px; margin-right: 5px;"></i> CAD System Online
+                </span>
             </div>
-        </div>
+            
+            <div class="org-profile">
+                <div class="org-info" style="text-align: right;"><h4 style="color: #fff;"><?php echo htmlspecialchars($agency_name); ?></h4><span style="color: <?php echo $ui_color; ?>;"><?php echo htmlspecialchars($service_type); ?></span></div>
+                <?php if ($has_custom_logo): ?>
+                    <img src="<?php echo htmlspecialchars($_SESSION['agency_logo']); ?>" class="org-avatar" alt="Agency Logo">
+                <?php else: ?>
+                    <div class="org-avatar" style="text-transform: uppercase;"><?php echo htmlspecialchars($ui_avatar_text); ?></div>
+                <?php endif; ?>
+            </div>
+        </header>
 
-        <script>
-            // DB Units now securely fetched WITH their correct service tag
-            const dbUnits = [
-                <?php foreach($all_vehicles as $v): ?>
-                { callsign: "<?php echo addslashes($v['callsign']); ?>", type: "<?php echo addslashes($v['type']); ?>", service: "<?php echo addslashes($v['service_type']); ?>" },
-                <?php endforeach; ?>
-            ];
-            const dummyFleets = {
-                'Law Enforcement': [ { callsign: 'AIR-1', type: 'Police Helicopter' }, { callsign: 'SWAT-01', type: 'Armored Tactical Unit' }, { callsign: 'MUTUAL-AID-KLY', type: 'Neighboring Precinct' } ],
-                'Fire Department': [ { callsign: 'LADDER-99', type: 'Aerial Ladder Truck' }, { callsign: 'HAZMAT-1', type: 'Hazmat Response Unit' }, { callsign: 'MUTUAL-AID-F', type: 'Neighboring Fire Dept' } ],
-                'Emergency Medical Services (EMS)': [ { callsign: 'MEDEVAC-1', type: 'Airlift Helicopter' }, { callsign: 'RESCUE-2', type: 'Heavy Rescue Ambulance' }, { callsign: 'MUTUAL-AID-M', type: 'Neighboring Hospital Unit' } ]
-            };
+        <?php echo $flash_msg; ?>
 
-            function updateUnitsDropdown() {
-                const service = document.getElementById('serviceSelect').value;
-                const unitSelect = document.getElementById('unitSelect');
-                const btn = document.getElementById('connectBtn');
+        <div class="dashboard-container">
+            <div class="section-header">
+                <h2>Incident Dispatch Terminal</h2>
+                <p>Search an address to locate coordinates. Assign available units and personnel to initiate AETMS signal preemption.</p>
+            </div>
+
+            <div class="dispatch-grid">
                 
-                unitSelect.innerHTML = '<option value="" disabled selected>Select Terminal ID...</option>';
-                if (!service) { unitSelect.disabled = true; btn.disabled = true; return; }
-                unitSelect.disabled = false;
-
-                // Match DB units to exactly the branch selected by the user
-                const isLaw = service.includes('Law');
-                const isFire = service.includes('Fire');
-                
-                const filteredDbUnits = dbUnits.filter(u => {
-                    if (isLaw) return u.service.includes('Law');
-                    if (isFire) return u.service.includes('Fire');
-                    return !u.service.includes('Law') && !u.service.includes('Fire');
-                });
-
-                if (filteredDbUnits.length > 0) {
-                    const optgroupDB = document.createElement('optgroup'); optgroupDB.label = "Registered Database Vehicles";
-                    filteredDbUnits.forEach(u => { 
-                        const opt = document.createElement('option'); 
-                        opt.value = u.callsign; 
-                        opt.textContent = u.callsign + " (" + u.type + ")"; 
-                        optgroupDB.appendChild(opt); 
-                    });
-                    unitSelect.appendChild(optgroupDB);
-                }
-
-                if (dummyFleets[service]) {
-                    const optgroupDummy = document.createElement('optgroup'); optgroupDummy.label = "Virtual / Backup Support Units";
-                    dummyFleets[service].forEach(u => { 
-                        const opt = document.createElement('option'); 
-                        opt.value = u.callsign; 
-                        opt.textContent = u.callsign + " (" + u.type + ")"; 
-                        optgroupDummy.appendChild(opt); 
-                    });
-                    unitSelect.appendChild(optgroupDummy);
-                }
-                
-                unitSelect.addEventListener('change', () => { if(unitSelect.value !== "") btn.disabled = false; });
-            }
-        </script>
-
-    <?php else: ?>
-        <?php 
-            if (!$incident) { $state_class = 'state-standby'; $status_text = 'STANDBY PATROL'; }
-            elseif ($incident['status'] === 'Clearance Requested') { $state_class = 'state-waiting'; $status_text = 'CLEARANCE PENDING'; }
-            else { $state_class = 'state-active'; $status_text = 'PRIORITY DISPATCH'; }
-        ?>
-
-        <audio id="dispatchAlarm" src="https://assets.mixkit.co/active_storage/sfx/933/933-preview.mp3" preload="auto"></audio>
-
-        <div class="mdt-wrapper">
-            <div class="hud-sidebar">
-                <div class="sidebar-header">
-                    <div class="header-top-row">
-                        <div class="unit-id"><i class="fas <?php echo $ui_icon_main; ?>" style="color: var(--agency-color);"></i> <?php echo htmlspecialchars($mdt_unit); ?></div>
-                        <div class="clock-pill" id="clock">00:00:00</div>
+                <div class="panel" style="padding: 0; overflow: hidden; display: flex; flex-direction: column;">
+                    <div class="panel-title" style="margin: 0; padding: 20px 20px 10px 20px; border: none; z-index: 10;">
+                        <span><i class="fas fa-crosshairs" style="color: var(--agency-color); margin-right: 8px;"></i> Tactical Map Interface</span>
+                        <span style="font-size: 11px; color: var(--text-muted); font-weight: 400; text-transform: none;">*Search address or click map</span>
                     </div>
-                    <div class="status-pill <?php echo $state_class; ?>">
-                        <div class="pulse-ring"></div>
-                        <div class="unit-status"><?php echo $status_text; ?></div>
-                    </div>
+                    <div id="dispatchMap"></div>
                 </div>
 
-                <div class="sidebar-content">
-                    <?php if ($incident): ?>
-                        <div class="data-block">
-                            <div class="data-label"><i class="fas fa-exclamation-triangle"></i> Incident Type</div>
-                            <div class="data-value"><?php echo htmlspecialchars($incident['incident_type']); ?></div>
+                <div class="panel">
+                    <div class="panel-title" style="color: var(--neon-red);"><i class="fas fa-file-signature"></i> New Dispatch Order</div>
+                    
+                    <form action="dispatch.php" method="POST" style="display: flex; flex-direction: column; flex: 1;">
+                        <input type="hidden" name="action" value="new_dispatch">
+                        
+                        <div class="form-group">
+                            <label class="form-label">Caller Name / Reporter</label>
+                            <input type="text" name="caller_name" class="form-control" placeholder="e.g. Civilian, Automated Alarm..." required>
                         </div>
-                        <div class="data-block">
-                            <div class="data-label"><i class="fas fa-thermometer-half"></i> Threat Level</div>
-                            <div class="data-value critical"><?php echo htmlspecialchars($incident['severity']); ?></div>
-                        </div>
-                        <div class="data-block">
-                            <div class="data-label"><i class="fas fa-map-marker-alt"></i> Routing Destination</div>
-                            <div class="data-value"><?php echo htmlspecialchars($incident['location_desc']); ?></div>
-                        </div>
-                        <div class="data-block" style="margin-bottom: 0;">
-                            <div class="data-label"><i class="fas fa-user-shield"></i> Authorized Personnel</div>
-                            <div class="data-value" style="font-size: 14px; color: var(--text-muted);"><?php echo htmlspecialchars($incident['assigned_personnel'] ?? 'Unknown'); ?></div>
-                        </div>
-                    <?php else: ?>
-                        <div style="height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; color: var(--glass-border); text-align: center;">
-                            <i class="fas fa-clipboard-list" style="font-size: 36px; margin-bottom: 15px;"></i>
-                            <h2 style="font-size: 15px;">NO ACTIVE DATA</h2>
-                        </div>
-                    <?php endif; ?>
-                </div>
 
-                <div class="sidebar-actions">
-                    <?php if ($incident): ?>
-                        <?php if ($incident['status'] === 'Clearance Requested'): ?>
-                            <button class="btn-action btn-waiting" disabled><i class="fas fa-hourglass-half"></i> WAITING FOR HQ...</button>
-                        <?php elseif ($is_on_scene): ?>
-                            <form id="formRequestClearance" method="POST" style="width: 100%;">
-                                <input type="hidden" name="action" value="request_clearance">
-                                <input type="hidden" name="incident_id" value="<?php echo $incident['id']; ?>">
-                                <button type="submit" class="btn-action btn-clear" onclick="return confirm('Transmit clearance request to Command?');"><i class="fas fa-check-circle"></i> TRANSMIT CLEARANCE</button>
-                            </form>
-                        <?php else: ?>
-                            <form id="formOnScene" method="POST" style="width: 100%;">
-                                <input type="hidden" name="action" value="mark_on_scene">
-                                <input type="hidden" name="incident_id" value="<?php echo $incident['id']; ?>">
-                                <button type="submit" class="btn-action btn-onscene"><i class="fas fa-map-pin"></i> MARK ON SCENE</button>
-                            </form>
-                        <?php endif; ?>
-                    <?php else: ?>
-                        <button class="btn-action btn-enroute" disabled>NO ASSIGNMENT</button>
-                    <?php endif; ?>
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label class="form-label">Incident Type</label>
+                                <select name="incident_type" class="form-control" required style="cursor: pointer; background-color: rgba(0,0,0,0.8);">
+                                    <option value="" disabled selected>Select...</option>
+                                    <?php foreach($incident_types as $type): ?>
+                                        <option value="<?php echo $type; ?>"><?php echo $type; ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Severity Level</label>
+                                <select name="severity" class="form-control" required style="cursor: pointer; background-color: rgba(0,0,0,0.8);">
+                                    <option value="" disabled selected>Select...</option>
+                                    <option value="Priority 1 (Critical)" style="color: var(--neon-red); font-weight: bold;">Priority 1 (Critical)</option>
+                                    <option value="Priority 2 (Urgent)" style="color: var(--warning-yellow);">Priority 2 (Urgent)</option>
+                                    <option value="Priority 3 (Routine)">Priority 3 (Routine)</option>
+                                </select>
+                            </div>
+                        </div>
 
-                    <form method="POST" style="width: 100%;">
-                        <input type="hidden" name="action" value="clear_unit">
-                        <button type="submit" class="btn-action btn-logout"><i class="fas fa-power-off"></i> DISCONNECT TERMINAL</button>
+                        <div class="form-group">
+                            <label class="form-label">Location Search (Geocoding)</label>
+                            <div style="display: flex; gap: 10px;">
+                                <input type="text" id="location_desc" name="location_desc" class="form-control" placeholder="e.g. ITI More, Kalyani (Or click map to auto-fill)">
+                                <button type="button" id="btn-search-map" class="btn-locate">
+                                    <i class="fas fa-search-location"></i> Locate
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label class="form-label" style="color: var(--agency-color);">Latitude</label>
+                                <input type="text" id="in_lat" name="lat" class="form-control" readonly placeholder="Auto-filled..." required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" style="color: var(--agency-color);">Longitude</label>
+                                <input type="text" id="in_lng" name="lng" class="form-control" readonly placeholder="Auto-filled..." required>
+                            </div>
+                        </div>
+
+                        <div class="form-grid" style="margin-top: 5px;">
+                            <div class="form-group">
+                                <label class="form-label" style="color: var(--success-green);"><i class="fas fa-truck"></i> Assign Fleet</label>
+                                <select name="assigned_unit" class="form-control" required style="cursor: pointer; border-color: var(--success-green); background-color: rgba(0,0,0,0.8);">
+                                    <?php if(empty($available_vehicles)): ?>
+                                        <option value="" disabled selected>NO FLEET AVAILABLE</option>
+                                    <?php else: ?>
+                                        <option value="" disabled selected>Select Unit...</option>
+                                        <optgroup label="Database Vehicles">
+                                            <?php foreach($available_vehicles as $v): ?>
+                                                <?php if(!$v['is_dummy']): ?>
+                                                    <option value="<?php echo htmlspecialchars($v['callsign']); ?>"><?php echo htmlspecialchars($v['callsign']); ?></option>
+                                                <?php endif; ?>
+                                            <?php endforeach; ?>
+                                        </optgroup>
+                                        <optgroup label="Virtual / Backup Units">
+                                            <?php foreach($available_vehicles as $v): ?>
+                                                <?php if($v['is_dummy']): ?>
+                                                    <option value="<?php echo htmlspecialchars($v['callsign']); ?>"><?php echo htmlspecialchars($v['callsign']) . " (" . htmlspecialchars($v['type']) . ")"; ?></option>
+                                                <?php endif; ?>
+                                            <?php endforeach; ?>
+                                        </optgroup>
+                                    <?php endif; ?>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" style="color: var(--success-green);"><i class="fas fa-user-shield"></i> Assign Personnel</label>
+                                <select name="assigned_personnel" class="form-control" required style="cursor: pointer; border-color: var(--success-green); background-color: rgba(0,0,0,0.8);">
+                                    <?php if(empty($available_personnel)): ?>
+                                        <option value="" disabled selected>NO STAFF AVAILABLE</option>
+                                    <?php else: ?>
+                                        <option value="" disabled selected>Select Officer...</option>
+                                        <optgroup label="Database Personnel">
+                                            <?php foreach($available_personnel as $p): ?>
+                                                <?php if(!$p['is_dummy']): ?>
+                                                    <option value="<?php echo htmlspecialchars($p['name']); ?>"><?php echo htmlspecialchars($p['name']); ?></option>
+                                                <?php endif; ?>
+                                            <?php endforeach; ?>
+                                        </optgroup>
+                                        <optgroup label="Support Personnel">
+                                            <?php foreach($available_personnel as $p): ?>
+                                                <?php if($p['is_dummy']): ?>
+                                                    <option value="<?php echo htmlspecialchars($p['name']); ?>"><?php echo htmlspecialchars($p['name']); ?></option>
+                                                <?php endif; ?>
+                                            <?php endforeach; ?>
+                                        </optgroup>
+                                    <?php endif; ?>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn-dispatch" <?php if(empty($available_vehicles) || empty($available_personnel)) echo "disabled style='opacity: 0.5; cursor: not-allowed;'"; ?>>
+                            Deploy Unit & Activate Preemption
+                        </button>
                     </form>
                 </div>
             </div>
 
-            <div class="hud-map-area">
-                <?php if (!$incident): ?>
-                    <div class="standby-overlay">
-                        <div class="standby-text">AWAITING ORDERS</div>
-                        <div class="standby-sub"><i class="fas fa-circle-notch fa-spin"></i> POLLING COMMAND</div>
+            <div class="panel">
+                <div class="panel-title">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <i class="fas fa-list" style="color: var(--agency-color);"></i> Active Dispatches
+                        <button onclick="window.location.reload();" style="background:transparent; border:none; color:var(--text-muted); cursor:pointer; margin-left: 10px;" title="Refresh Dispatch List"><i class="fas fa-sync-alt"></i></button>
                     </div>
-                <?php endif; ?>
-                <div id="mdtMap"></div>
+                </div>
+                
+                <div style="overflow-x: auto;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Incident Time</th>
+                                <th>Type & Severity</th>
+                                <th>Location & Coordinates</th>
+                                <th>Assigned Unit & Personnel</th>
+                                <th>Status</th>
+                                <th style="text-align: right;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if(empty($active_incidents)): ?>
+                                <tr><td colspan="6" style="text-align:center; padding: 20px; color: var(--text-muted);">No active emergencies at this time.</td></tr>
+                            <?php endif; ?>
+
+                            <?php foreach($active_incidents as $inc): ?>
+                            <tr>
+                                <td style="font-family: monospace; color: var(--text-muted);"><i class="far fa-clock"></i> <?php echo date('H:i:s', strtotime($inc['created_at'])); ?></td>
+                                <td>
+                                    <div style="color: #fff; font-weight: 500;"><?php echo htmlspecialchars($inc['incident_type']); ?></div>
+                                    <?php 
+                                        if(strpos($inc['severity'], 'Priority 1') !== false) echo "<span class='badge badge-red'>P1 Critical</span>";
+                                        else echo "<span class='badge badge-yellow'>P2/P3</span>";
+                                    ?>
+                                </td>
+                                <td>
+                                    <div style="color: var(--text-main);"><?php echo htmlspecialchars($inc['location_desc']); ?></div>
+                                    <div style="font-family: monospace; font-size: 11px; color: var(--agency-color);"><i class="fas fa-map-marker-alt"></i> <?php echo $inc['lat'] . ", " . $inc['lng']; ?></div>
+                                </td>
+                                <td>
+                                    <div style="font-weight: bold; color: var(--text-main);"><i class="fas <?php echo $ui_icon_fleet; ?>" style="color: var(--agency-color); margin-right: 5px;"></i><?php echo htmlspecialchars($inc['assigned_unit']); ?></div>
+                                    <div style="font-size: 12px; color: var(--text-muted);"><i class="fas fa-user" style="margin-right: 5px;"></i><?php echo htmlspecialchars($inc['assigned_personnel'] ?? 'Unknown'); ?></div>
+                                </td>
+                                
+                                <td>
+                                    <?php if ($inc['status'] === 'Clearance Requested'): ?>
+                                        <span class="badge badge-yellow" style="animation: pulse 1.5s infinite;"><i class="fas fa-exclamation-triangle"></i> CLEARANCE PENDING</span>
+                                    <?php else: ?>
+                                        <span class="badge badge-red" style="animation: pulse 2s infinite;">Code 3 - En Route</span>
+                                    <?php endif; ?>
+                                </td>
+
+                                <td style="text-align: right;">
+                                    <form action="dispatch.php" method="POST">
+                                        <input type="hidden" name="action" value="resolve_incident">
+                                        <input type="hidden" name="incident_id" value="<?php echo $inc['id']; ?>">
+                                        <input type="hidden" name="assigned_unit" value="<?php echo $inc['assigned_unit']; ?>">
+                                        <input type="hidden" name="assigned_personnel" value="<?php echo $inc['assigned_personnel']; ?>">
+                                        
+                                        <?php if ($inc['status'] === 'Clearance Requested'): ?>
+                                            <button type="submit" class="btn-approve" onclick="return confirm('Approve clearance and free this unit?');">
+                                                <i class="fas fa-check-circle"></i> Approve Clearance
+                                            </button>
+                                        <?php else: ?>
+                                            <button type="submit" class="btn-resolve" onclick="return confirm('Force clear this incident? The unit and personnel will return to Available status.');">
+                                                Force Resolve
+                                            </button>
+                                        <?php endif; ?>
+                                    </form>
+                                </td>
+                            </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
             </div>
+
+            <div class="panel">
+                <div class="panel-title"><i class="fas fa-history" style="color: var(--text-muted);"></i> Dispatch History Archive</div>
+                
+                <div style="overflow-x: auto;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Incident Time</th>
+                                <th>Type & Severity</th>
+                                <th>Location & Coordinates</th>
+                                <th>Assigned Unit & Personnel</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if(empty($dispatch_history)): ?>
+                                <tr><td colspan="5" style="text-align:center; padding: 20px; color: var(--text-muted);">No history records found.</td></tr>
+                            <?php endif; ?>
+
+                            <?php foreach($dispatch_history as $hist): ?>
+                            <tr>
+                                <td style="font-family: monospace; color: var(--text-muted);"><i class="far fa-clock"></i> <?php echo date('M d, H:i:s', strtotime($hist['created_at'])); ?></td>
+                                <td>
+                                    <div style="color: #fff; font-weight: 500;"><?php echo htmlspecialchars($hist['incident_type']); ?></div>
+                                    <div style="font-size: 11px; color: var(--text-muted);"><?php echo htmlspecialchars($hist['severity']); ?></div>
+                                </td>
+                                <td>
+                                    <div style="color: var(--text-main);"><?php echo htmlspecialchars($hist['location_desc']); ?></div>
+                                    <div style="font-family: monospace; font-size: 11px; color: var(--text-muted);"><i class="fas fa-map-marker-alt"></i> <?php echo $hist['lat'] . ", " . $hist['lng']; ?></div>
+                                </td>
+                                <td>
+                                    <div style="font-weight: bold; color: var(--text-main);"><i class="fas <?php echo $ui_icon_fleet; ?>" style="color: var(--text-muted); margin-right: 5px;"></i><?php echo htmlspecialchars($hist['assigned_unit']); ?></div>
+                                    <div style="font-size: 12px; color: var(--text-muted);"><i class="fas fa-user" style="margin-right: 5px;"></i><?php echo htmlspecialchars($hist['assigned_personnel'] ?? 'Unknown'); ?></div>
+                                </td>
+                                <td><span class="badge badge-gray"><i class="fas fa-check-circle" style="margin-right: 4px;"></i> RESOLVED</span></td>
+                            </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
         </div>
+    </main>
 
-        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-        <script>
-            setInterval(() => { const now = new Date(); document.getElementById('clock').innerText = now.toTimeString().split(' ')[0]; }, 1000);
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // 1. Initialize Map with Google Hybrid Satellite View
+        const satelliteTilesUrl = 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}';
+        const defaultCoords = [<?php echo $default_lat; ?>, <?php echo $default_lng; ?>];
+        
+        var map = L.map('dispatchMap').setView(defaultCoords, 13);
+        L.tileLayer(satelliteTilesUrl, { 
+            maxZoom: 27,
+            attribution: '&copy; Google Maps' 
+        }).addTo(map);
 
-            // Google Maps HYBRID SATELLITE Tiles
-            const navTilesUrl = 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}';
+        // Marker for target selection
+        var targetIcon = L.divIcon({
+            className: '',
+            html: '<div style="color: var(--neon-red); font-size: 32px; text-shadow: 0 0 15px rgba(239,68,68,1);"><i class="fas fa-map-marker-alt"></i></div>',
+            iconSize: [32, 32], iconAnchor: [16, 32]
+        });
+        
+        var targetMarker = null;
+
+        // Form Inputs
+        const latInput = document.getElementById('in_lat');
+        const lngInput = document.getElementById('in_lng');
+        const searchInput = document.getElementById('location_desc');
+        const btnSearch = document.getElementById('btn-search-map');
+
+        // Function to drop/move pin
+        function setPinAndCoordinates(lat, lng) {
+            if (targetMarker === null) {
+                targetMarker = L.marker([lat, lng], {icon: targetIcon}).addTo(map);
+            } else {
+                targetMarker.setLatLng([lat, lng]);
+            }
+            map.setView([lat, lng], 16); 
+
+            latInput.value = lat.toFixed(6);
+            lngInput.value = lng.toFixed(6);
             
-            var map = L.map('mdtMap', { zoomControl: false, attributionControl: false }).setView([<?php echo $default_lat; ?>, <?php echo $default_lng; ?>], 18);
-            L.tileLayer(navTilesUrl, { maxZoom: 21 }).addTo(map);
+            latInput.style.borderColor = 'var(--neon-red)';
+            lngInput.style.borderColor = 'var(--neon-red)';
+            setTimeout(() => {
+                latInput.style.borderColor = 'var(--border-color)';
+                lngInput.style.borderColor = 'var(--border-color)';
+            }, 800);
+        }
 
-            // THE CAR GPS NAV ARROW
-            var navIcon = L.divIcon({ 
-                className: '', 
-                html: '<div class="gps-arrow"><i class="fas fa-location-arrow"></i></div>', 
-                iconSize: [44,44], 
-                iconAnchor: [22,22] 
-            });
+        // Click Map to drop pin AND auto-fill location
+        map.on('click', function(e) {
+            let lat = e.latlng.lat;
+            let lng = e.latlng.lng;
+            setPinAndCoordinates(lat, lng);
 
-            // Lock Driver Marker to Current Location
-            var hqLat = <?php echo $default_lat; ?>;
-            var hqLng = <?php echo $default_lng; ?>;
-            L.marker([hqLat, hqLng], {icon: navIcon, zIndexOffset: 1000}).addTo(map);
-
-            <?php if ($incident): ?>
-                window.onload = function() {
-                    <?php if ($incident['status'] === 'Active' && !$is_on_scene): ?>
-                        document.getElementById('dispatchAlarm').play().catch(e => console.log("Audio blocked."));
-                    <?php endif; ?>
-                };
-
-                var targetLat = <?php echo $incident['lat']; ?>;
-                var targetLng = <?php echo $incident['lng']; ?>;
-                var targetIcon = L.divIcon({ className: '', html: '<div style="color:var(--neon-red); font-size:35px; filter: drop-shadow(0 0 15px red); animation: blink 1s infinite;"><i class="fas fa-map-marker-alt"></i></div>', iconSize: [35,35], iconAnchor: [17,35] });
-                L.marker([targetLat, targetLng], {icon: targetIcon}).addTo(map);
-
-                // Instant Dashed Line
-                var tempLine = L.polyline([[hqLat, hqLng], [targetLat, targetLng]], {
-                    color: 'var(--text-muted)', weight: 3, dashArray: '8, 12', opacity: 0.5
-                }).addTo(map);
-
-                // Fetch Real Roads
-                var osrmUrl = `https://router.project-osrm.org/route/v1/driving/${hqLng},${hqLat};${targetLng},${targetLat}?geometries=geojson`;
-
-                fetch(osrmUrl)
-                    .then(response => response.json())
-                    .then(data => {
-                        if(data.routes && data.routes.length > 0) {
-                            map.removeLayer(tempLine);
-                            
-                            var coords = data.routes[0].geometry.coordinates;
-                            var latLngs = coords.map(c => [c[1], c[0]]);
-                            
-                            L.polyline(latLngs, {
-                                color: '#4285F4', weight: 8, opacity: 0.8, shadowColor: '#000', shadowBlur: 10
-                            }).addTo(map);
-                            
-                            // CAR GPS VIEW: Animate to fit bounds of the route cleanly
-                            map.fitBounds(L.polyline(latLngs).getBounds(), { padding: [50, 50] });
-                        }
-                    })
-                    .catch(err => {
-                        tempLine.setStyle({ color: '#4285F4', opacity: 0.8 });
-                    });
-
-            <?php endif; ?>
-
-            // GLOBAL SILENT POLLER
-            const baselineHash = "<?php echo $baseline_hash; ?>";
-            
-            setInterval(() => {
-                fetch('mdt_view.php?ajax_poll=true&callsign=<?php echo urlencode($mdt_unit ?? ""); ?>')
+            // Reverse Geocoding
+            searchInput.value = "Fetching location from satellite...";
+            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
                 .then(response => response.json())
                 .then(data => {
-                    if (data.hash && data.hash !== baselineHash) {
-                        window.location.reload(); 
+                    if (data && data.display_name) {
+                        searchInput.value = data.display_name.split(',').slice(0, 3).join(', '); 
+                    } else {
+                        searchInput.value = `Map Coordinates: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
                     }
                 })
-                .catch(err => console.error("Polling Error: ", err));
-            }, 3000);
-        </script>
-    <?php endif; ?>
+                .catch(error => {
+                    searchInput.value = `Map Coordinate Target: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+                });
+        });
+
+        // Geocoding Search
+        btnSearch.addEventListener('click', function() {
+            let address = searchInput.value.trim();
+            if (!address) {
+                alert("Please enter a location name or street to search.");
+                return;
+            }
+
+            let query = encodeURIComponent(address);
+            let btnOriginalHtml = btnSearch.innerHTML;
+            btnSearch.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${query}&limit=1`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data && data.length > 0) {
+                        let lat = parseFloat(data[0].lat);
+                        let lon = parseFloat(data[0].lon);
+                        setPinAndCoordinates(lat, lon);
+                    } else {
+                        alert("Location not found on satellite grid. Please try adding city name or click manually on the map.");
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching geocode:', error);
+                    alert("Network error connecting to satellite grid.");
+                })
+                .finally(() => {
+                    btnSearch.innerHTML = btnOriginalHtml; 
+                });
+        });
+
+        // Plot existing active incidents on the map
+        <?php foreach($active_incidents as $inc): ?>
+            <?php 
+                // Determine marker color based on status
+                $markerColor = ($inc['status'] === 'Clearance Requested') ? 'var(--warning-yellow)' : 'var(--neon-red)'; 
+            ?>
+            var incIcon = L.divIcon({
+                className: '',
+                html: '<div style="background: <?php echo $markerColor; ?>; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 10px <?php echo $markerColor; ?>; animation: pulse 1s infinite;"></div>',
+                iconSize: [14, 14], iconAnchor: [7, 7]
+            });
+            L.marker([<?php echo $inc['lat']; ?>, <?php echo $inc['lng']; ?>], {icon: incIcon})
+             .addTo(map)
+             .bindPopup("<b><?php echo htmlspecialchars($inc['incident_type']); ?></b><br>Unit: <?php echo htmlspecialchars($inc['assigned_unit']); ?><br>Status: <?php echo $inc['status']; ?>");
+        <?php endforeach; ?>
+
+        // ------------------------------------------------------------------
+        // NEW: THE SILENT AJAX POLLER (Checks for MDT clearance requests)
+        // ------------------------------------------------------------------
+        const baselineHash = "<?php echo $baseline_hash; ?>";
+        
+        setInterval(() => {
+            fetch('dispatch.php?ajax_poll=true')
+            .then(response => response.json())
+            .then(data => {
+                if (data.hash && data.hash !== baselineHash) {
+                    // A vehicle requested clearance or status changed! Refreshing silently.
+                    window.location.reload();
+                }
+            })
+            .catch(err => console.error("Polling Error:", err));
+        }, 2000);
+
+    </script>
+
+    <style>
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+    </style>
 </body>
 </html>
 <?php ob_end_flush(); ?>
